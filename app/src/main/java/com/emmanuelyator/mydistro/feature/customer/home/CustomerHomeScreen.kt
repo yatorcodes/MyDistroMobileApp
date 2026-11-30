@@ -156,10 +156,12 @@ fun CustomerHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (uiState.searchQuery.isBlank()) {
-                            "No products in this category yet."
-                        } else {
-                            "No products match “${uiState.searchQuery}”."
+                        text = when {
+                            uiState.isLoading -> "Loading products…"
+                            !uiState.loadError.isNullOrBlank() -> uiState.loadError.orEmpty()
+                            uiState.searchQuery.isBlank() ->
+                                "No products are published yet. A distributor has to add one to My Catalogue first."
+                            else -> "No products match “${uiState.searchQuery}”."
                         },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MyDistroTheme.colors.textSecondary
@@ -401,18 +403,15 @@ fun ProductCard(
 
         Spacer(Modifier.height(Spacing.sm))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = product.brand,
-                style = MaterialTheme.typography.labelMedium,
-                color = MyDistroTheme.colors.success,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+        Text(
+            text = product.brand,
+            style = MaterialTheme.typography.labelMedium,
+            color = MyDistroTheme.colors.success,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        if (product.inStock) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -426,6 +425,12 @@ fun ProductCard(
                     color = MaterialTheme.colorScheme.onSecondary
                 )
             }
+        } else {
+            Text(
+                text = "Out of stock",
+                style = MaterialTheme.typography.labelLarge,
+                color = MyDistroTheme.colors.textTertiary
+            )
         }
     }
 }

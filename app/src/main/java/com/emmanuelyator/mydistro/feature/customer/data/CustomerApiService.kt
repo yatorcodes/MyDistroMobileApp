@@ -70,15 +70,20 @@ data class OrderPageDto(
 
 data class PaymentInitiateRequest(
     val orderId: String,
-    val phoneNumber: String,
-    val idempotencyKey: String? = null
+    val phoneNumber: String? = null,
+    val idempotencyKey: String? = null,
+    val provider: String? = null
 )
 
 data class PaymentInitiateResponse(
     val paymentId: String? = null,
     val mpesaCheckoutRequestId: String? = null,
     val status: String? = null,
-    val customerMessage: String? = null
+    val customerMessage: String? = null,
+    val paymentReference: String? = null,
+    val provider: String? = null,
+    val authorizationUrl: String? = null,
+    val providerMode: String? = null
 )
 
 data class PaymentStatusResponse(
@@ -88,6 +93,11 @@ data class PaymentStatusResponse(
     val amount: Double? = null,
     val mpesaReceiptNumber: String? = null,
     val failureReason: String? = null
+)
+
+data class DeliveryOtpResponse(
+    val code: String? = null,
+    val expiresInMinutes: Long? = null
 )
 
 data class OrderStatusUpdateRequest(
@@ -118,11 +128,30 @@ data class ProductDto(
     val unitPrice: Double? = null,
     val active: Boolean? = null,
     val imageUrl: String? = null,
-    val inStock: Boolean? = null
+    val inStock: Boolean? = null,
+    val sourceStockItemId: String? = null,
+    val availableQuantity: Int? = null
 )
 
 data class ProductPageDto(
     val content: List<ProductDto> = emptyList()
+)
+
+data class ResellerListingDto(
+    val id: String,
+    val distributorOrganizationId: String? = null,
+    val manufacturerProductId: String? = null,
+    val retailPrice: Double? = null,
+    val productName: String? = null,
+    val brand: String? = null,
+    val category: String? = null,
+    val unit: String? = null,
+    val imageUrl: String? = null,
+    val availableQuantity: Int? = null
+)
+
+data class ResellerListingPageDto(
+    val content: List<ResellerListingDto> = emptyList()
 )
 
 interface CustomerApiService {
@@ -135,6 +164,13 @@ interface CustomerApiService {
 
     @GET("api/v1/products/categories")
     suspend fun getCategories(): Response<List<String>>
+
+    @GET("api/v1/customer/catalog/reseller-listings")
+    suspend fun getResellerListings(
+        @Query("availableOnly") availableOnly: Boolean = false,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 100
+    ): Response<ResellerListingPageDto>
 
     @POST("api/v1/orders")
     suspend fun createOrder(@Body request: OrderRequest): Response<OrderResponseDto>
@@ -155,7 +191,7 @@ interface CustomerApiService {
     suspend fun getPaymentStatus(@Path("orderId") orderId: String): Response<PaymentStatusResponse>
 
     @POST("api/v1/orders/{orderId}/delivery-otp")
-    suspend fun requestDeliveryOtp(@Path("orderId") orderId: String): Response<Unit>
+    suspend fun requestDeliveryOtp(@Path("orderId") orderId: String): Response<DeliveryOtpResponse>
 
     @PATCH("api/v1/orders/{orderId}/status")
     suspend fun updateOrderStatus(

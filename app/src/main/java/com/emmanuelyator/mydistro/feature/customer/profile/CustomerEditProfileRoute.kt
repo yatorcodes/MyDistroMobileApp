@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
@@ -23,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -35,22 +36,28 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun CustomerEditProfileRoute(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: CustomerProfileViewModel = hiltViewModel()
 ) {
-    CustomerEditProfileScreen(onBack = onBack)
+    val profile by viewModel.uiState.collectAsStateWithLifecycle()
+    CustomerEditProfileScreen(profile = profile, onBack = onBack)
 }
 
 @Composable
 fun CustomerEditProfileScreen(
+    profile: CustomerProfileUiState,
     onBack: () -> Unit
 ) {
-    // Initial mock values matching the customer profile
-    var firstName by remember { mutableStateOf("Jane") }
-    var lastName by remember { mutableStateOf("Kamau") }
-    var phone by remember { mutableStateOf("+254 700 123 456") }
-    var email by remember { mutableStateOf("jane.kamau@example.com") }
-    var shopName by remember { mutableStateOf("Jane's Mini Mart") }
-    var customerId by remember { mutableStateOf("CUST-9011") }
+    val nameParts = profile.fullName.trim().split(" ").filter { it.isNotBlank() }
+    var firstName by remember(profile.fullName) {
+        mutableStateOf(nameParts.firstOrNull().orEmpty())
+    }
+    var lastName by remember(profile.fullName) {
+        mutableStateOf(nameParts.drop(1).joinToString(" "))
+    }
+    var phone by remember(profile.phoneNumber) { mutableStateOf(profile.phoneNumber) }
+    var email by remember(profile.email) { mutableStateOf(profile.email) }
+    var shopName by remember(profile.shopTitle) { mutableStateOf(profile.shopTitle) }
 
     var isSaving by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -128,18 +135,6 @@ fun CustomerEditProfileScreen(
                 imeAction = ImeAction.Done
             )
 
-            Spacer(modifier = Modifier.height(Spacing.lg))
-            
-            // Read-only field for Customer ID
-            MyDistroTextField(
-                value = customerId,
-                onValueChange = { },
-                label = "Customer ID (Read Only)",
-                placeholder = "Customer ID",
-                leadingIcon = Icons.Outlined.Badge,
-                enabled = false
-            )
-
             Spacer(modifier = Modifier.height(Spacing.xxl))
             
             MyDistroPrimaryButton(
@@ -151,7 +146,7 @@ fun CustomerEditProfileScreen(
                         // Simulate network call
                         kotlinx.coroutines.delay(1000)
                         isSaving = false
-                        snackbarHostState.showSnackbar("Profile updated successfully")
+                        snackbarHostState.showSnackbar("This screen shows your account. It does not change the server.")
                     }
                 }
             )

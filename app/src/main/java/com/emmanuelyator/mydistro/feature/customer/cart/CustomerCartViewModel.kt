@@ -170,7 +170,12 @@ class CustomerCartViewModel @Inject constructor(
         }
     }
 
-    fun onCheckout(phoneNumber: String, onComplete: () -> Unit) {
+    fun onCheckout(
+        phoneNumber: String,
+        method: CustomerPaymentMethod,
+        onAuthorizationUrl: (String) -> Unit,
+        onComplete: (orderId: String) -> Unit
+    ) {
         if (checkoutState.value.isCheckingOut) return
         viewModelScope.launch {
             checkoutState.update {
@@ -182,7 +187,9 @@ class CustomerCartViewModel @Inject constructor(
                 items = items,
                 address = address,
                 phoneNumber = phoneNumber,
-                idempotencyKey = paymentIdempotencyKey
+                idempotencyKey = paymentIdempotencyKey,
+                method = method,
+                onAuthorizationUrl = onAuthorizationUrl
             )
             paymentIdempotencyKey = key
             when (result) {
@@ -196,7 +203,7 @@ class CustomerCartViewModel @Inject constructor(
                             checkoutError = null
                         )
                     }
-                    onComplete()
+                    onComplete(result.orderId)
                 }
                 is CheckoutResult.Failed -> {
                     // Keep the key so a retry of the same attempt stays idempotent until paid.

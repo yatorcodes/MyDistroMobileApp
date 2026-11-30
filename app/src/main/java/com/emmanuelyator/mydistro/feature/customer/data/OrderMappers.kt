@@ -27,7 +27,7 @@ fun OrderResponseDto.toOrder(): Order {
 fun mapOrderStatus(raw: String?): OrderStatus = when (raw?.uppercase()) {
     "PENDING" -> OrderStatus.PAYMENT_PENDING
     "CONFIRMED" -> OrderStatus.CONFIRMED
-    "PROCESSING" -> OrderStatus.PAID
+    "PROCESSING", "READY_TO_PACK" -> OrderStatus.PAID
     "AWAITING_DISPATCH" -> OrderStatus.DISPATCHED
     "IN_TRANSIT" -> OrderStatus.IN_TRANSIT
     "DELIVERED" -> OrderStatus.DELIVERED

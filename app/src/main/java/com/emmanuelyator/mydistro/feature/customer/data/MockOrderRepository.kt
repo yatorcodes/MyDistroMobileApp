@@ -68,16 +68,24 @@ class MockOrderRepository @Inject constructor() : OrderRepository {
     override suspend fun initiatePayment(
         orderId: String,
         phoneNumber: String,
-        idempotencyKey: String
+        idempotencyKey: String,
+        provider: String
     ): DataResult<PaymentInitiateResponse> {
         delay(600)
         paymentRequestedAt.putIfAbsent(orderId, System.currentTimeMillis())
+        val card = provider.equals("PAYSTACK", ignoreCase = true)
         return DataResult.Success(
             PaymentInitiateResponse(
                 paymentId = "pay-mock-$orderId",
-                mpesaCheckoutRequestId = "ws_CO_MOCK_$orderId",
+                mpesaCheckoutRequestId = if (card) null else "ws_CO_MOCK_$orderId",
                 status = "PENDING",
-                customerMessage = "Success. Request accepted for processing"
+                customerMessage = if (card) {
+                    "Continue to Paystack to complete your card payment"
+                } else {
+                    "Success. Request accepted for processing"
+                },
+                provider = if (card) "PAYSTACK" else "MPESA",
+                authorizationUrl = if (card) "https://checkout.paystack.com/mock" else null
             )
         )
     }
@@ -133,14 +141,14 @@ class MockOrderRepository @Inject constructor() : OrderRepository {
         return DataResult.Success(updated)
     }
 
-    override suspend fun requestDeliveryOtp(orderId: String): DataResult<Unit> {
+    override suspend fun requestDeliveryOtp(orderId: String): DataResult<String> {
         delay(500)
-        return DataResult.Success(Unit)
+        return DataResult.Success("184279")
     }
 
-    override suspend fun requestStopDeliveryOtp(tripId: String, stopId: String): DataResult<Unit> {
+    override suspend fun requestStopDeliveryOtp(tripId: String, stopId: String): DataResult<String> {
         delay(500)
-        return DataResult.Success(Unit)
+        return DataResult.Success("184279")
     }
 
     override suspend fun findTripStopForOrder(order: Order): Pair<String, String>? {

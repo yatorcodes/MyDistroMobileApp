@@ -6,6 +6,7 @@ import com.emmanuelyator.mydistro.core.common.Validators
 import com.emmanuelyator.mydistro.core.model.Driver
 import com.emmanuelyator.mydistro.core.model.UserRole
 import com.emmanuelyator.mydistro.core.network.TokenStore
+import com.emmanuelyator.mydistro.feature.auth.domain.AccountProfile
 import com.emmanuelyator.mydistro.feature.auth.domain.AuthRepository
 import com.emmanuelyator.mydistro.feature.auth.domain.AuthSession
 import javax.inject.Inject
@@ -83,6 +84,83 @@ class MockAuthRepository @Inject constructor(
             ),
             token = FAKE_CUSTOMER_TOKEN
         )
+    }
+
+    override suspend fun registerCustomer(
+        fullName: String,
+        phone: String,
+        email: String?,
+        password: String,
+        preferredOtpMethod: String
+    ): DataResult<Unit> {
+        delay(400)
+        return DataResult.Success(Unit)
+    }
+
+    override suspend fun verifyOtp(identifier: String, otp: String): DataResult<AuthSession> {
+        delay(400)
+        val session = AuthSession(
+            userId = "cust-001",
+            role = UserRole.CUSTOMER,
+            displayName = "Grace Wanjiku"
+        )
+        tokenStore.save(FAKE_CUSTOMER_TOKEN)
+        _session.value = session
+        return DataResult.Success(session)
+    }
+
+    override suspend fun resendOtp(identifier: String): DataResult<Unit> {
+        delay(200)
+        return DataResult.Success(Unit)
+    }
+
+    override suspend fun forgotPassword(identifier: String): DataResult<Unit> {
+        delay(200)
+        return DataResult.Success(Unit)
+    }
+
+    override suspend fun resetPassword(
+        identifier: String,
+        otp: String,
+        newPassword: String
+    ): DataResult<Unit> {
+        delay(200)
+        return DataResult.Success(Unit)
+    }
+
+    override suspend fun acceptInvitation(
+        token: String,
+        phoneNumber: String,
+        password: String
+    ): DataResult<Unit> {
+        delay(200)
+        return DataResult.Success(Unit)
+    }
+
+    override suspend fun currentProfile(): DataResult<AccountProfile> {
+        val active = _session.value
+        return DataResult.Success(
+            if (active?.role == UserRole.DRIVER) {
+                AccountProfile(
+                    fullName = demoDriver.fullName,
+                    phoneNumber = demoDriver.phoneNumber,
+                    email = DemoCredentials.EMAIL,
+                    organizationName = null
+                )
+            } else {
+                AccountProfile(
+                    fullName = "Grace Wanjiku",
+                    phoneNumber = DemoCustomerCredentials.PHONE,
+                    email = DemoCustomerCredentials.EMAIL,
+                    organizationName = null
+                )
+            }
+        )
+    }
+
+    override suspend fun deleteAccount(): DataResult<Unit> {
+        logout()
+        return DataResult.Success(Unit)
     }
 
     override suspend fun currentDriver(): DataResult<Driver> {

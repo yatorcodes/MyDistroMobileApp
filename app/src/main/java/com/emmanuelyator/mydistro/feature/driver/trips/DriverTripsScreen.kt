@@ -263,7 +263,7 @@ private fun DriverHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (driver != null) {
+            if (driver != null && driver.vehicleRegistration.isNotBlank() && driver.vehicleRegistration != "—") {
                 Text(
                     text = driver.vehicleRegistration,
                     style = MaterialTheme.typography.bodySmall,

@@ -150,6 +150,41 @@ class CustomerCheckoutTest {
     }
 
     @Test
+    fun `card checkout opens the Paystack page and does not require a phone`() = runBlocking {
+        val repo = FakeOrderRepository(statusSequence = listOf("CONFIRMED"))
+        val opened = mutableListOf<String>()
+        val checkout = CustomerCheckout(repo, pollIntervalMs = 1, pollTimeoutMs = 500, delay = {})
+
+        val (result, _) = checkout.checkout(
+            items = listOf(CartItemUiModel(product("p1", "org-a"), 1)),
+            address = address,
+            phoneNumber = "",
+            method = CustomerPaymentMethod.CARD,
+            onAuthorizationUrl = { opened += it }
+        )
+
+        assertTrue(result is CheckoutResult.Paid)
+        assertEquals("PAYSTACK", repo.lastProvider)
+        assertEquals(listOf("https://checkout.paystack.com/test"), opened)
+    }
+
+    @Test
+    fun `card checkout fails when Paystack returns no payment page`() = runBlocking {
+        val repo = FakeOrderRepository(authorizationUrl = null)
+        val checkout = CustomerCheckout(repo, pollIntervalMs = 1, pollTimeoutMs = 500, delay = {})
+
+        val (result, _) = checkout.checkout(
+            items = listOf(CartItemUiModel(product("p1", "org-a"), 1)),
+            address = address,
+            phoneNumber = "",
+            method = CustomerPaymentMethod.CARD
+        )
+
+        assertTrue(result is CheckoutResult.Failed)
+        assertEquals(0, repo.statusReads)
+    }
+
+    @Test
     fun `paymentStatusLabel maps RECONCILED to Paid`() {
         assertEquals("Paid", CustomerCheckout.paymentStatusLabel("RECONCILED"))
         assertEquals("Paid", CustomerCheckout.paymentStatusLabel("CONFIRMED"))
@@ -157,11 +192,14 @@ class CustomerCheckoutTest {
     }
 
     private class FakeOrderRepository(
-        private val statusSequence: List<String> = listOf("CONFIRMED")
+        private val statusSequence: List<String> = listOf("CONFIRMED"),
+        private val authorizationUrl: String? = "https://checkout.paystack.com/test"
     ) : OrderRepository {
         var placeOrderCalls = 0
         var initiateCalls = 0
+        var statusReads = 0
         var lastIdempotencyKey: String? = null
+        var lastProvider: String? = null
         var lastOrganizationId: String? = null
         var lastItems: List<OrderItemRequest> = emptyList()
         private var statusIndex = 0
@@ -194,20 +232,24 @@ class CustomerCheckoutTest {
         override suspend fun initiatePayment(
             orderId: String,
             phoneNumber: String,
-            idempotencyKey: String
+            idempotencyKey: String,
+            provider: String
         ): DataResult<PaymentInitiateResponse> {
             initiateCalls++
             lastIdempotencyKey = idempotencyKey
+            lastProvider = provider
             return DataResult.Success(
                 PaymentInitiateResponse(
                     paymentId = "pay-1",
                     status = "PENDING",
-                    customerMessage = "STK sent"
+                    customerMessage = "STK sent",
+                    authorizationUrl = if (provider == "PAYSTACK") authorizationUrl else null
                 )
             )
         }
 
         override suspend fun getPaymentStatus(orderId: String): DataResult<PaymentStatusResponse> {
+            statusReads++
             val status = statusSequence.getOrElse(statusIndex) { statusSequence.last() }
             statusIndex++
             return DataResult.Success(
@@ -221,9 +263,9 @@ class CustomerCheckoutTest {
         override suspend fun cancelOrder(orderId: String, note: String?) =
             DataResult.Failure(AppError.Network("unused"))
 
-        override suspend fun requestDeliveryOtp(orderId: String) = DataResult.Success(Unit)
+        override suspend fun requestDeliveryOtp(orderId: String) = DataResult.Success("184279")
         override suspend fun requestStopDeliveryOtp(tripId: String, stopId: String) =
-            DataResult.Success(Unit)
+            DataResult.Success("184279")
 
         override suspend fun findTripStopForOrder(order: Order): Pair<String, String>? = null
         override suspend fun getTripTracking(tripId: String): List<LocationPingResponse> = emptyList()

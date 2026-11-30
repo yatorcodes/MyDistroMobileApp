@@ -183,10 +183,6 @@ private fun FormBody(
 
         Spacer(Modifier.height(Spacing.xl))
 
-        MockValidationNotice()
-
-        Spacer(Modifier.height(Spacing.xl))
-
         MyDistroPrimaryButton(
             text = if (uiState.isSubmitting) "Confirming…" else "Confirm Delivery",
             onClick = onConfirm,
@@ -341,33 +337,6 @@ private fun SuccessBody(
         Spacer(Modifier.weight(1f))
 
         MyDistroPrimaryButton(text = "Back to trip", onClick = onDone)
-    }
-}
-
-/**
- * The OTP is compared against a constant on-device. Saying so prevents anyone
- * mistaking this screen for a working proof of delivery.
- */
-@Composable
-private fun MockValidationNotice() {
-    MyDistroCard(
-        containerColor = MyDistroTheme.colors.warningContainer,
-        borderColor = MyDistroTheme.colors.warning.copy(alpha = 0.3f),
-        contentPadding = Spacing.md
-    ) {
-        Text(
-            text = "MOCK VALIDATION",
-            style = MaterialTheme.typography.labelSmall,
-            color = MyDistroTheme.colors.warning
-        )
-        Spacer(Modifier.height(Spacing.xs))
-        Text(
-            text = "No OTP has been sent to anyone. This build checks the code " +
-                "on-device against ${MockTripData.DEMO_OTP}. Real codes will be " +
-                "generated and verified by the backend.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MyDistroTheme.colors.textSecondary
-        )
     }
 }
 

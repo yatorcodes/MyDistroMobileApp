@@ -7,7 +7,12 @@ import com.emmanuelyator.mydistro.feature.customer.data.OrderItemRequest
 import com.emmanuelyator.mydistro.feature.customer.domain.OrderRepository
 import java.util.UUID
 
-/** Outcome of placing an order and waiting for the M-Pesa prompt to settle. */
+enum class CustomerPaymentMethod {
+    MPESA,
+    CARD
+}
+
+/** Outcome of placing an order and waiting for payment to settle. */
 sealed interface CheckoutResult {
     data class Paid(val orderId: String, val message: String) : CheckoutResult
     data class Failed(val message: String) : CheckoutResult
@@ -35,10 +40,12 @@ class CustomerCheckout(
         items: List<CartItemUiModel>,
         address: DeliveryAddress?,
         phoneNumber: String,
-        idempotencyKey: String? = null
+        idempotencyKey: String? = null,
+        method: CustomerPaymentMethod = CustomerPaymentMethod.MPESA,
+        onAuthorizationUrl: (String) -> Unit = {}
     ): Pair<CheckoutResult, String> {
         val key = idempotencyKey ?: newIdempotencyKey()
-        val validationError = validate(items, address, phoneNumber)
+        val validationError = validate(items, address, phoneNumber, method)
         if (validationError != null) {
             return CheckoutResult.Failed(validationError) to key
         }
@@ -55,16 +62,42 @@ class CustomerCheckout(
                     val initiated = orderRepository.initiatePayment(
                         orderId = orderId,
                         phoneNumber = phoneNumber.trim(),
-                        idempotencyKey = key
+                        idempotencyKey = key,
+                        provider = if (method == CustomerPaymentMethod.CARD) "PAYSTACK" else "MPESA"
                     )
                 ) {
                     is DataResult.Failure ->
                         return CheckoutResult.Failed(initiated.error.message) to key
                     is DataResult.Success -> {
+                        val authorizationUrl = initiated.data.authorizationUrl?.trim().orEmpty()
+                        if (method == CustomerPaymentMethod.CARD) {
+                            if (!authorizationUrl.startsWith("https://")) {
+                                val reason = initiated.data.customerMessage?.takeIf { it.isNotBlank() }
+                                    ?: "Card checkout did not return a payment page."
+                                return CheckoutResult.Failed(reason) to key
+                            }
+                            onAuthorizationUrl(authorizationUrl)
+                        }
                         val promptMessage = initiated.data.customerMessage
                             ?.takeIf { it.isNotBlank() }
-                            ?: "Payment prompt sent. Complete M-Pesa on your phone."
-                        val paid = awaitPayment(orderId)
+                            ?: if (method == CustomerPaymentMethod.CARD) {
+                                "Continue to Paystack to complete your card payment."
+                            } else {
+                                "Payment prompt sent. Complete M-Pesa on your phone."
+                            }
+                        val paid = awaitPayment(
+                            orderId,
+                            timeoutMs = if (method == CustomerPaymentMethod.CARD) {
+                                CARD_POLL_TIMEOUT_MS
+                            } else {
+                                pollTimeoutMs
+                            },
+                            waitingMessage = if (method == CustomerPaymentMethod.CARD) {
+                                "Still waiting for the card payment. Finish it in the browser, then open the order to check status. Your cart was kept."
+                            } else {
+                                "Still waiting for M-Pesa. Complete the prompt on your phone, then open the order to check status. Your cart was kept."
+                            }
+                        )
                         return when (paid) {
                             is DataResult.Success ->
                                 CheckoutResult.Paid(
@@ -80,8 +113,12 @@ class CustomerCheckout(
         }
     }
 
-    private suspend fun awaitPayment(orderId: String): DataResult<Unit> {
-        val deadline = System.currentTimeMillis() + pollTimeoutMs
+    private suspend fun awaitPayment(
+        orderId: String,
+        timeoutMs: Long = pollTimeoutMs,
+        waitingMessage: String
+    ): DataResult<Unit> {
+        val deadline = System.currentTimeMillis() + timeoutMs
         var lastFailure: String? = null
         while (System.currentTimeMillis() < deadline) {
             when (val status = orderRepository.getPaymentStatus(orderId)) {
@@ -102,23 +139,27 @@ class CustomerCheckout(
         }
         return DataResult.Failure(
             AppError.Validation(
-                lastFailure?.takeIf { it.isNotBlank() }
-                    ?: "Still waiting for M-Pesa. Complete the prompt on your phone, then open the order to check status. Your cart was kept."
+                lastFailure?.takeIf { it.isNotBlank() } ?: waitingMessage
             )
         )
     }
 
     companion object {
+        private const val CARD_POLL_TIMEOUT_MS = 300_000L
+
         fun validate(
             items: List<CartItemUiModel>,
             address: DeliveryAddress?,
-            phoneNumber: String
+            phoneNumber: String,
+            method: CustomerPaymentMethod = CustomerPaymentMethod.MPESA
         ): String? {
             if (items.isEmpty()) return "Cart is empty"
             if (address == null) return "Choose a delivery address before paying."
             if (address.summary.isBlank()) return "The selected delivery address is incomplete."
             val phone = phoneNumber.trim()
-            if (phone.length < 10) return "Enter a valid M-Pesa phone number."
+            if (method == CustomerPaymentMethod.MPESA && phone.length < 10) {
+                return "Enter a valid M-Pesa phone number."
+            }
             val orgIds = items.map { it.product.organizationId.trim() }.filter { it.isNotEmpty() }.distinct()
             if (orgIds.isEmpty()) {
                 return "These products are missing a supplier. Refresh the catalogue and try again."
