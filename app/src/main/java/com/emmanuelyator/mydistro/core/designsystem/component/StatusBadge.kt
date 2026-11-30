@@ -177,6 +177,7 @@ val OrderStatus.label: String
         OrderStatus.PAYMENT_FAILED -> "Payment Failed"
         OrderStatus.DELIVERY_FAILED -> "Delivery Failed"
         OrderStatus.DISPUTED -> "Disputed"
+        OrderStatus.UNKNOWN -> "Unrecognized"
     }
 
 val OrderStatus.tone: BadgeTone
@@ -195,6 +196,7 @@ val OrderStatus.tone: BadgeTone
         OrderStatus.PAYMENT_FAILED -> BadgeTone.Danger
         OrderStatus.DELIVERY_FAILED -> BadgeTone.Danger
         OrderStatus.DISPUTED -> BadgeTone.Danger
+        OrderStatus.UNKNOWN -> BadgeTone.Neutral
     }
 
 @Composable

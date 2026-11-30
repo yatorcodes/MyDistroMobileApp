@@ -34,7 +34,7 @@ fun mapOrderStatus(raw: String?): OrderStatus = when (raw?.uppercase()) {
     "CANCELLED" -> OrderStatus.CANCELLED
     "REFUNDED" -> OrderStatus.CLOSED
     "FAILED" -> OrderStatus.PAYMENT_FAILED
-    else -> OrderStatus.SUBMITTED
+    else -> OrderStatus.UNKNOWN
 }
 
 fun parseBackendTime(raw: String?): LocalDateTime? {

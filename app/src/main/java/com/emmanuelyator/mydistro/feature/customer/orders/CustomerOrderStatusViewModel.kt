@@ -172,4 +172,4 @@ fun CustomerOrderStatusUiState.canRequestDeliveryOtp(): Boolean =
     order?.status == OrderStatus.IN_TRANSIT
 
 fun CustomerOrderStatusUiState.canCancel(): Boolean =
-    order?.status == OrderStatus.PAYMENT_PENDING || order?.status == OrderStatus.SUBMITTED
+    order?.status == OrderStatus.PAYMENT_PENDING
