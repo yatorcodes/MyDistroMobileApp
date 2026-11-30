@@ -1,6 +1,8 @@
 package com.emmanuelyator.mydistro.feature.driver.di
 
+import com.emmanuelyator.mydistro.feature.driver.data.NetworkNotificationRepository
 import com.emmanuelyator.mydistro.feature.driver.data.NetworkTripRepository
+import com.emmanuelyator.mydistro.feature.driver.domain.NotificationRepository
 import com.emmanuelyator.mydistro.feature.driver.domain.TripRepository
 import dagger.Binds
 import dagger.Module
@@ -20,4 +22,8 @@ interface DriverModule {
     @Binds
     @Singleton
     fun bindTripRepository(impl: NetworkTripRepository): TripRepository
+
+    @Binds
+    @Singleton
+    fun bindNotificationRepository(impl: NetworkNotificationRepository): NotificationRepository
 }

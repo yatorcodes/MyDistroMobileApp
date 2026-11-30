@@ -44,7 +44,7 @@ interface TripApiService {
     suspend fun requestStopDeliveryOtp(
         @Path("tripId") tripId: String,
         @Path("stopId") stopId: String
-    ): Response<Unit>
+    ): Response<com.emmanuelyator.mydistro.feature.customer.data.DeliveryOtpResponse>
 
     @POST("api/v1/trips/{tripId}/location")
     suspend fun pingTripLocation(

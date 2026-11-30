@@ -18,6 +18,14 @@ data class AuthSession(
     val displayName: String
 )
 
+/** The signed-in account, loaded from `GET /api/users/me`. */
+data class AccountProfile(
+    val fullName: String,
+    val phoneNumber: String,
+    val email: String,
+    val organizationName: String?
+)
+
 /**
  * Authentication boundary. Implementations decide whether credentials are
  * checked locally (prototype) or against the Spring Boot backend (production);
@@ -36,6 +44,29 @@ interface AuthRepository {
 
     /** Customers can self-register; login uses the same credential formats. */
     suspend fun loginCustomer(phoneOrEmail: String, password: String): DataResult<AuthSession>
+
+    suspend fun registerCustomer(
+        fullName: String,
+        phone: String,
+        email: String?,
+        password: String,
+        preferredOtpMethod: String
+    ): DataResult<Unit>
+
+    suspend fun verifyOtp(identifier: String, otp: String): DataResult<AuthSession>
+
+    suspend fun resendOtp(identifier: String): DataResult<Unit>
+
+    suspend fun forgotPassword(identifier: String): DataResult<Unit>
+
+    suspend fun resetPassword(identifier: String, otp: String, newPassword: String): DataResult<Unit>
+
+    suspend fun acceptInvitation(token: String, phoneNumber: String, password: String): DataResult<Unit>
+
+    suspend fun deleteAccount(): DataResult<Unit>
+
+    /** Name, phone, and email of whoever is signed in. */
+    suspend fun currentProfile(): DataResult<AccountProfile>
 
     /** Profile of the signed-in driver, for the dashboard header. */
     suspend fun currentDriver(): DataResult<Driver>

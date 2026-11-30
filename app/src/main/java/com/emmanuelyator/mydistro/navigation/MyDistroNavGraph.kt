@@ -360,10 +360,8 @@ private fun NavGraphBuilder.customerGraph(navController: NavHostController) {
 
     composable(Routes.CUSTOMER_CART) {
         com.emmanuelyator.mydistro.feature.customer.cart.CustomerCartRoute(
-            onCheckoutSuccess = {
-                // In a real app we'd get the ID of the new order from the checkout result.
-                // For now, we'll navigate to the first mock order or just to orders list.
-                navController.navigate(Routes.CUSTOMER_ORDERS) {
+            onCheckoutSuccess = { orderId ->
+                navController.navigate(Routes.customerOrderStatus(orderId)) {
                     popUpTo(Routes.CUSTOMER_CART) { inclusive = true }
                 }
             },

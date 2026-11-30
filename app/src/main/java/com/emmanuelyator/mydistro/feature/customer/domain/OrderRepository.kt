@@ -22,18 +22,23 @@ interface OrderRepository {
         items: List<OrderItemRequest>
     ): DataResult<Order>
 
-    /** Asks M-Pesa to send the payment prompt to [phoneNumber]. Safe to repeat with the same key. */
+    /**
+     * Starts payment for an unpaid order. [provider] is MPESA for a phone prompt or
+     * PAYSTACK for a card checkout. Safe to repeat with the same key.
+     */
     suspend fun initiatePayment(
         orderId: String,
         phoneNumber: String,
-        idempotencyKey: String
+        idempotencyKey: String,
+        provider: String = "MPESA"
     ): DataResult<PaymentInitiateResponse>
     suspend fun getOrder(orderId: String): DataResult<Order>
     suspend fun getPaymentStatus(orderId: String): DataResult<PaymentStatusResponse>
     suspend fun getOrderPayments(orderId: String): DataResult<com.emmanuelyator.mydistro.feature.customer.data.PaymentResponseDto>
     suspend fun cancelOrder(orderId: String, note: String? = null): DataResult<Order>
-    suspend fun requestDeliveryOtp(orderId: String): DataResult<Unit>
-    suspend fun requestStopDeliveryOtp(tripId: String, stopId: String): DataResult<Unit>
+    /** Returns the 6-digit code the customer reads to the driver. */
+    suspend fun requestDeliveryOtp(orderId: String): DataResult<String>
+    suspend fun requestStopDeliveryOtp(tripId: String, stopId: String): DataResult<String>
     /** Returns tripId to stopId when a live trip contains this order. */
     suspend fun findTripStopForOrder(order: Order): Pair<String, String>?
     suspend fun getTripTracking(tripId: String): List<com.emmanuelyator.mydistro.feature.driver.data.LocationPingResponse>

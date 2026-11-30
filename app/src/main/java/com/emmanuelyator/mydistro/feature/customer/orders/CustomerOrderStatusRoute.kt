@@ -32,8 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.emmanuelyator.mydistro.core.designsystem.component.MyDistroTopBar
@@ -102,6 +105,7 @@ fun CustomerOrderStatusRoute(
                 order = uiState.order!!,
                 paymentStatusLabel = paymentStatusLabel,
                 trackingLabel = uiState.trackingLabel,
+                deliveryOtp = uiState.deliveryOtp,
                 otpMessage = uiState.otpMessage,
                 canRequestOtp = uiState.canRequestDeliveryOtp(),
                 isRequestingOtp = uiState.isRequestingOtp,
@@ -121,6 +125,7 @@ fun CustomerOrderStatusScreen(
     onBack: () -> Unit,
     paymentStatusLabel: String? = null,
     trackingLabel: String? = null,
+    deliveryOtp: String? = null,
     otpMessage: String? = null,
     canRequestOtp: Boolean = false,
     isRequestingOtp: Boolean = false,
@@ -209,7 +214,42 @@ fun CustomerOrderStatusScreen(
 
             Spacer(modifier = Modifier.height(Spacing.xl))
 
-            if (canRequestOtp) {
+            if (!deliveryOtp.isNullOrBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.screenPadding)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MyDistroTheme.colors.warning, RoundedCornerShape(12.dp))
+                        .padding(Spacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Delivery code",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MyDistroTheme.colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.sm))
+                    Text(
+                        text = deliveryOtp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 40.sp,
+                        letterSpacing = 6.sp,
+                        textAlign = TextAlign.Center,
+                        color = MyDistroTheme.colors.warning
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.sm))
+                    Text(
+                        text = "Read this to the driver when they arrive.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = MyDistroTheme.colors.textSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.height(Spacing.md))
+            } else if (canRequestOtp) {
                 Button(
                     onClick = onRequestOtp,
                     enabled = !isRequestingOtp,
@@ -217,7 +257,7 @@ fun CustomerOrderStatusScreen(
                         .fillMaxWidth()
                         .padding(horizontal = Dimens.screenPadding)
                 ) {
-                    Text(if (isRequestingOtp) "Sending OTP…" else "Request delivery OTP")
+                    Text(if (isRequestingOtp) "Getting code…" else "Show delivery code")
                 }
                 Spacer(modifier = Modifier.height(Spacing.md))
             }
@@ -264,7 +304,7 @@ fun CustomerOrderStatusScreen(
                     Text(
                         text = when (order.status) {
                             OrderStatus.IN_TRANSIT ->
-                                "Your order is on the way. Request a delivery OTP when the driver arrives."
+                                "Your order is on the way. The delivery code appears here for the driver."
                             OrderStatus.PAYMENT_PENDING ->
                                 "Awaiting M-Pesa payment confirmation."
                             else ->

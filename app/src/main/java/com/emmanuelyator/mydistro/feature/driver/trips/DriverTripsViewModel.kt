@@ -11,7 +11,9 @@ import com.emmanuelyator.mydistro.feature.auth.domain.AuthRepository
 import com.emmanuelyator.mydistro.feature.driver.domain.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -87,6 +89,17 @@ class DriverTripsViewModel @Inject constructor(
     init {
         loadDriver()
         refresh()
+        viewModelScope.launch {
+            while (isActive) {
+                delay(5_000)
+                if (!refreshing.value) {
+                    when (tripRepository.refresh()) {
+                        is DataResult.Success -> refreshError.value = null
+                        is DataResult.Failure -> Unit
+                    }
+                }
+            }
+        }
     }
 
     fun onTabSelected(tab: TripsTab) {

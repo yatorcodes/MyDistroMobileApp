@@ -69,14 +69,16 @@ class NetworkOrderRepository @Inject constructor(
     override suspend fun initiatePayment(
         orderId: String,
         phoneNumber: String,
-        idempotencyKey: String
+        idempotencyKey: String,
+        provider: String
     ): DataResult<PaymentInitiateResponse> {
         return try {
             val response = api.initiatePayment(
                 PaymentInitiateRequest(
                     orderId = orderId,
-                    phoneNumber = phoneNumber,
-                    idempotencyKey = idempotencyKey
+                    phoneNumber = phoneNumber.takeIf { it.isNotBlank() },
+                    idempotencyKey = idempotencyKey,
+                    provider = provider
                 )
             )
             val body = response.body()
@@ -152,29 +154,35 @@ class NetworkOrderRepository @Inject constructor(
         }
     }
 
-    override suspend fun requestDeliveryOtp(orderId: String): DataResult<Unit> {
+    override suspend fun requestDeliveryOtp(orderId: String): DataResult<String> {
         return try {
             val response = api.requestDeliveryOtp(orderId)
-            if (response.isSuccessful) {
-                DataResult.Success(Unit)
+            val code = response.body()?.code?.trim().orEmpty()
+            if (response.isSuccessful && code.length == 6) {
+                DataResult.Success(code)
+            } else if (response.isSuccessful) {
+                DataResult.Failure(AppError.Validation("The delivery code did not come back. Try again."))
             } else {
-                DataResult.Failure(AppError.Network("Delivery OTP failed: ${response.code()}"))
+                response.toFailure("Delivery code failed: ${response.code()}")
             }
         } catch (e: Exception) {
-            DataResult.Failure(AppError.Network(e.message ?: "Connection failed"))
+            e.toConnectionFailure()
         }
     }
 
-    override suspend fun requestStopDeliveryOtp(tripId: String, stopId: String): DataResult<Unit> {
+    override suspend fun requestStopDeliveryOtp(tripId: String, stopId: String): DataResult<String> {
         return try {
             val response = tripApi.requestStopDeliveryOtp(tripId, stopId)
-            if (response.isSuccessful) {
-                DataResult.Success(Unit)
+            val code = response.body()?.code?.trim().orEmpty()
+            if (response.isSuccessful && code.length == 6) {
+                DataResult.Success(code)
+            } else if (response.isSuccessful) {
+                DataResult.Failure(AppError.Validation("The delivery code did not come back. Try again."))
             } else {
-                DataResult.Failure(AppError.Network("Stop OTP failed: ${response.code()}"))
+                response.toFailure("Delivery code failed: ${response.code()}")
             }
         } catch (e: Exception) {
-            DataResult.Failure(AppError.Network(e.message ?: "Connection failed"))
+            e.toConnectionFailure()
         }
     }
 

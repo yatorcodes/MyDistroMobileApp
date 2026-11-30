@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,7 +66,9 @@ fun CustomerProfileRoute(
     onPrivacySecurity: () -> Unit,
     onHelpSupport: () -> Unit
 ) {
+    val profile by viewModel.uiState.collectAsStateWithLifecycle()
     CustomerProfileScreen(
+        profile = profile,
         onSignOut = {
             viewModel.logout()
             onLoggedOut()
@@ -79,6 +82,7 @@ fun CustomerProfileRoute(
 
 @Composable
 fun CustomerProfileScreen(
+    profile: CustomerProfileUiState,
     onSignOut: () -> Unit,
     onEditProfile: () -> Unit,
     onDeliveryAddresses: () -> Unit,
@@ -134,7 +138,7 @@ fun CustomerProfileScreen(
                         )
                     } else {
                         Text(
-                            text = "JK",
+                            text = profile.initials.ifBlank { "…" },
                             style = MaterialTheme.typography.titleLarge,
                             color = MyDistroTheme.colors.onHeroSurface
                         )
@@ -161,59 +165,70 @@ fun CustomerProfileScreen(
 
                 Column {
                     Text(
-                        text = "Jane Kamau",
+                        text = when {
+                            profile.isLoading -> "Loading account…"
+                            profile.fullName.isNotBlank() -> profile.fullName
+                            else -> "Account"
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         color = MyDistroTheme.colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(Spacing.xxs))
                     Text(
-                        text = "+254 700 123 456",
+                        text = profile.phoneNumber.ifBlank {
+                            profile.email.ifBlank { if (profile.isLoading) "" else "Signed in" }
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MyDistroTheme.colors.textSecondary
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(Spacing.xxl))
+            if (profile.hasShop) {
+                Spacer(modifier = Modifier.height(Spacing.xxl))
 
-            // Shop Section
-            Text(
-                text = "Shop Information",
-                style = MaterialTheme.typography.labelLarge,
-                color = MyDistroTheme.colors.textTertiary,
-                modifier = Modifier.padding(bottom = Spacing.sm)
-            )
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically
+                Text(
+                    text = "Shop Information",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MyDistroTheme.colors.textTertiary,
+                    modifier = Modifier.padding(bottom = Spacing.sm)
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Storefront,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(modifier = Modifier.width(Spacing.lg))
-                    Column {
-                        Text(
-                            text = "Jane's Mini Mart",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MyDistroTheme.colors.textPrimary
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.lg),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Storefront,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
                         )
-                        Text(
-                            text = "Nairobi CBD, Moi Avenue",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MyDistroTheme.colors.textSecondary
-                        )
+                        Spacer(modifier = Modifier.width(Spacing.lg))
+                        Column {
+                            if (profile.shopTitle.isNotBlank()) {
+                                Text(
+                                    text = profile.shopTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MyDistroTheme.colors.textPrimary
+                                )
+                            }
+                            if (profile.shopDetail.isNotBlank()) {
+                                Text(
+                                    text = profile.shopDetail,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MyDistroTheme.colors.textSecondary
+                                )
+                            }
+                        }
                     }
                 }
             }

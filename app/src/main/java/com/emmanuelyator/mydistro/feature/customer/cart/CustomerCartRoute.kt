@@ -43,11 +43,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.net.Uri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -65,7 +69,7 @@ import com.emmanuelyator.mydistro.feature.customer.address.DeliveryAddressList
 @Composable
 fun CustomerCartRoute(
     viewModel: CustomerCartViewModel = hiltViewModel(),
-    onCheckoutSuccess: () -> Unit,
+    onCheckoutSuccess: (orderId: String) -> Unit,
     onAddMoreProducts: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -73,6 +77,8 @@ fun CustomerCartRoute(
     var showAddressSheet by remember { mutableStateOf(false) }
     var showAddAddress by remember { mutableStateOf(false) }
     var phoneNumber by remember { mutableStateOf("") }
+    var paymentMethod by remember { mutableStateOf(CustomerPaymentMethod.MPESA) }
+    val context = LocalContext.current
 
     if (uiState.paymentMessage != null) {
         showPaymentSheet = false
@@ -82,6 +88,8 @@ fun CustomerCartRoute(
         uiState = uiState,
         onUpdateQuantity = viewModel::onUpdateQuantity,
         onRemoveProduct = viewModel::onRemoveProduct,
+        paymentMethod = paymentMethod,
+        onPaymentMethodChange = { paymentMethod = it },
         onCheckout = {
             if (uiState.selectedAddress == null) {
                 showAddressSheet = true
@@ -181,13 +189,17 @@ fun CustomerCartRoute(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Pay with M-Pesa",
+                    text = if (paymentMethod == CustomerPaymentMethod.CARD) "Pay with card" else "Pay with M-Pesa",
                     style = MaterialTheme.typography.titleLarge,
                     color = MyDistroTheme.colors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(Spacing.md))
                 Text(
-                    text = "Enter your M-Pesa phone number. A payment prompt will be sent to your phone. The order leaves the warehouse only after payment succeeds.",
+                    text = if (paymentMethod == CustomerPaymentMethod.CARD) {
+                        "This uses the card you selected. The order leaves the warehouse only after the card payment succeeds."
+                    } else {
+                        "This uses the M-Pesa number you enter. The order leaves the warehouse only after that payment succeeds."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MyDistroTheme.colors.textSecondary,
                     textAlign = TextAlign.Center
@@ -202,31 +214,47 @@ fun CustomerCartRoute(
                     )
                     Spacer(modifier = Modifier.height(Spacing.md))
                 }
-                MyDistroTextField(
-                    value = phoneNumber,
-                    onValueChange = { phoneNumber = it },
-                    placeholder = "07XXXXXXXX",
-                    label = "Phone Number",
-                    keyboardType = KeyboardType.Phone
-                )
-                Spacer(modifier = Modifier.height(Spacing.xxl))
+                if (paymentMethod == CustomerPaymentMethod.MPESA) {
+                    MyDistroTextField(
+                        value = phoneNumber,
+                        onValueChange = { phoneNumber = it },
+                        placeholder = "07XXXXXXXX",
+                        label = "Phone Number",
+                        keyboardType = KeyboardType.Phone
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.xxl))
+                }
                 if (uiState.isCheckingOut) {
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(Spacing.md))
                     Text(
-                        text = "Waiting for M-Pesa… complete the prompt on your phone.",
+                        text = if (paymentMethod == CustomerPaymentMethod.CARD) {
+                            "Finish the card payment in the browser. This screen updates when Paystack confirms it."
+                        } else {
+                            "Confirming payment…"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MyDistroTheme.colors.textSecondary,
                         textAlign = TextAlign.Center
                     )
                 } else {
+                    val cardReady = paymentMethod == CustomerPaymentMethod.CARD
                     MyDistroPrimaryButton(
-                        text = "Pay KSh %,d".format(uiState.grandTotal),
-                        enabled = phoneNumber.length >= 10 && uiState.canCheckout,
+                        text = if (cardReady) {
+                            "Pay KSh %,d with card".format(uiState.grandTotal)
+                        } else {
+                            "Pay KSh %,d with M-Pesa".format(uiState.grandTotal)
+                        },
+                        enabled = (cardReady || phoneNumber.length >= 10) && uiState.canCheckout,
                         onClick = {
-                            viewModel.onCheckout(phoneNumber) {
-                                onCheckoutSuccess()
-                            }
+                            viewModel.onCheckout(
+                                phoneNumber = phoneNumber,
+                                method = paymentMethod,
+                                onAuthorizationUrl = { url ->
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                },
+                                onComplete = onCheckoutSuccess
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -248,6 +276,8 @@ fun CustomerCartRoute(
 @Composable
 fun CustomerCartScreen(
     uiState: CartUiState,
+    paymentMethod: CustomerPaymentMethod,
+    onPaymentMethodChange: (CustomerPaymentMethod) -> Unit,
     onUpdateQuantity: (String, Int) -> Unit,
     onRemoveProduct: (String) -> Unit,
     onCheckout: () -> Unit,
@@ -377,58 +407,150 @@ fun CustomerCartScreen(
                 item {
                     SectionHeader(title = "Payment Method", actionText = null, onAction = null)
                     Spacer(modifier = Modifier.height(Spacing.sm))
-                    MyDistroCard(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.screenPadding),
-                        contentPadding = Spacing.lg
+                    Column(
+                        modifier = Modifier.padding(horizontal = Dimens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF25D366)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Payments,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(Spacing.md))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "M-Pesa (via Daraja)",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MyDistroTheme.colors.textPrimary
-                                )
-                                Text(
-                                    text = "Order leaves only after payment succeeds",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MyDistroTheme.colors.textSecondary
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
+                        CheckoutPaymentOption(
+                            title = "M-Pesa (via Daraja)",
+                            detail = "Order leaves only after payment succeeds",
+                            selected = paymentMethod == CustomerPaymentMethod.MPESA,
+                            icon = {
                                 Box(
                                     modifier = Modifier
-                                        .size(12.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary)
-                                )
-                            }
-                        }
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF25D366)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Payments,
+                                        contentDescription = null,
+                                        tint = Color.White
+                                    )
+                                }
+                            },
+                            onClick = { onPaymentMethodChange(CustomerPaymentMethod.MPESA) }
+                        )
+                        CheckoutPaymentOption(
+                            title = "Pay with card",
+                            detail = "Order leaves only after the card payment succeeds",
+                            selected = paymentMethod == CustomerPaymentMethod.CARD,
+                            icon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF1A1F71)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Payments,
+                                        contentDescription = null,
+                                        tint = Color.White
+                                    )
+                                }
+                            },
+                            onClick = { onPaymentMethodChange(CustomerPaymentMethod.CARD) },
+                            footer = { CardBrandMarks() }
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CheckoutPaymentOption(
+    title: String,
+    detail: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+    footer: (@Composable () -> Unit)? = null
+) {
+    MyDistroCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        borderColor = if (selected) MaterialTheme.colorScheme.primary else MyDistroTheme.colors.border,
+        contentPadding = Spacing.lg
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            icon()
+            Spacer(modifier = Modifier.width(Spacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MyDistroTheme.colors.textPrimary
+                )
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MyDistroTheme.colors.textSecondary
+                )
+            }
+            SelectionDot(selected = selected)
+        }
+        if (footer != null) {
+            Spacer(modifier = Modifier.height(Spacing.sm))
+            footer()
+        }
+    }
+}
+
+@Composable
+private fun SelectionDot(selected: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardBrandMarks() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
+    ) {
+        Text(
+            text = "VISA",
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Black,
+                fontStyle = FontStyle.Italic
+            ),
+            color = Color(0xFF1A1F71)
+        )
+        Box(modifier = Modifier.size(width = 36.dp, height = 22.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFEB001B))
+            )
+            Box(
+                modifier = Modifier
+                    .padding(start = 14.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF79E1B))
+            )
         }
     }
 }

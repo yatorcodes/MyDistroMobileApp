@@ -13,10 +13,12 @@ import com.emmanuelyator.mydistro.feature.driver.data.LocationPingResponse
 import com.emmanuelyator.mydistro.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class CustomerOrderStatusUiState(
@@ -26,6 +28,7 @@ data class CustomerOrderStatusUiState(
     val paymentStatus: PaymentStatusResponse? = null,
     val paymentDetail: PaymentResponseDto? = null,
     val otpMessage: String? = null,
+    val deliveryOtp: String? = null,
     val isRequestingOtp: Boolean = false,
     val isCancelling: Boolean = false,
     val tripId: String? = null,
@@ -47,18 +50,41 @@ class CustomerOrderStatusViewModel @Inject constructor(
 
     init {
         refresh()
+        viewModelScope.launch {
+            while (isActive) {
+                delay(4_000)
+                val status = _uiState.value.order?.status
+                if (status == OrderStatus.DELIVERED || status == OrderStatus.CANCELLED
+                    || status == OrderStatus.CLOSED || status == OrderStatus.PAYMENT_FAILED
+                ) {
+                    break
+                }
+                refresh(silent = true)
+                if (_uiState.value.order?.status == OrderStatus.IN_TRANSIT
+                    && _uiState.value.deliveryOtp.isNullOrBlank()
+                ) {
+                    fetchDeliveryOtp()
+                }
+            }
+        }
     }
 
     fun refresh() {
-        viewModelScope.launch {
+        viewModelScope.launch { refresh(silent = false) }
+    }
+
+    private suspend fun refresh(silent: Boolean) {
+        if (!silent) {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            when (val result = orderRepository.getOrder(orderId)) {
-                is DataResult.Success -> {
-                    _uiState.update { it.copy(order = result.data, isLoading = false) }
-                    loadPayments()
-                    loadTracking(result.data)
-                }
-                is DataResult.Failure -> {
+        }
+        when (val result = orderRepository.getOrder(orderId)) {
+            is DataResult.Success -> {
+                _uiState.update { it.copy(order = result.data, isLoading = false, error = null) }
+                loadPayments()
+                loadTracking(result.data)
+            }
+            is DataResult.Failure -> {
+                if (!silent || _uiState.value.order == null) {
                     _uiState.update {
                         it.copy(isLoading = false, error = result.error.message)
                     }
@@ -68,28 +94,26 @@ class CustomerOrderStatusViewModel @Inject constructor(
     }
 
     fun requestDeliveryOtp() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isRequestingOtp = true, otpMessage = null) }
-            val tripId = _uiState.value.tripId
-            val stopId = _uiState.value.stopId
-            val result = if (tripId != null && stopId != null) {
-                orderRepository.requestStopDeliveryOtp(tripId, stopId)
-            } else {
-                orderRepository.requestDeliveryOtp(orderId)
-            }
-            when (result) {
-                is DataResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isRequestingOtp = false,
-                            otpMessage = "Delivery OTP sent. Share it with the driver."
-                        )
-                    }
+        viewModelScope.launch { fetchDeliveryOtp() }
+    }
+
+    private suspend fun fetchDeliveryOtp() {
+        if (_uiState.value.isRequestingOtp) return
+        _uiState.update { it.copy(isRequestingOtp = true, otpMessage = null) }
+        val result = orderRepository.requestDeliveryOtp(orderId)
+        when (result) {
+            is DataResult.Success -> {
+                _uiState.update {
+                    it.copy(
+                        isRequestingOtp = false,
+                        deliveryOtp = result.data,
+                        otpMessage = "Read this code to the driver."
+                    )
                 }
-                is DataResult.Failure -> {
-                    _uiState.update {
-                        it.copy(isRequestingOtp = false, otpMessage = result.error.message)
-                    }
+            }
+            is DataResult.Failure -> {
+                _uiState.update {
+                    it.copy(isRequestingOtp = false, otpMessage = result.error.message)
                 }
             }
         }

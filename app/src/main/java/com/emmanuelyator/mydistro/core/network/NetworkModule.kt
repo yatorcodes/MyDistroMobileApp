@@ -12,13 +12,8 @@ import com.emmanuelyator.mydistro.BuildConfig
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
-// TODO: point this at your real backend once it's deployed.
-// 10.0.2.2 is the special alias the Android emulator uses to reach
-// your computer's localhost — it will NOT work on a real device like
-// your A55. For testing on your phone against a backend running on
-// your laptop, use your laptop's actual LAN IP (e.g. http://192.168.x.x:8080/)
-// as long as the phone and laptop are on the same WiFi.
-private const val BASE_URL = "http://192.168.68.116:8081/"
+// Comes from local.properties BACKEND_BASE_URL so the phone, admin portal,
+// and API stay on the same server. Retrofit requires a trailing slash.
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -58,7 +53,7 @@ object NetworkModule {
     @Singleton
     fun provideRetrofit(okHttpClient: OkHttpClient): Retrofit =
         Retrofit.Builder()
-            .baseUrl(BASE_URL)
+            .baseUrl(BuildConfig.BASE_URL.let { if (it.endsWith("/")) it else "$it/" })
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
@@ -75,8 +70,18 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun provideNotificationApiService(retrofit: Retrofit): com.emmanuelyator.mydistro.feature.driver.data.NotificationApiService =
+        retrofit.create(com.emmanuelyator.mydistro.feature.driver.data.NotificationApiService::class.java)
+
+    @Provides
+    @Singleton
     fun provideAuthApiService(retrofit: Retrofit): com.emmanuelyator.mydistro.feature.auth.data.AuthApiService =
         retrofit.create(com.emmanuelyator.mydistro.feature.auth.data.AuthApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideInvitationApiService(retrofit: Retrofit): com.emmanuelyator.mydistro.feature.auth.data.InvitationApiService =
+        retrofit.create(com.emmanuelyator.mydistro.feature.auth.data.InvitationApiService::class.java)
 
     @Provides
     @Singleton
