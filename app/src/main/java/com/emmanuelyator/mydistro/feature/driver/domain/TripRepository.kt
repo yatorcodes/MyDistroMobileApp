@@ -36,4 +36,7 @@ interface TripRepository {
         stopId: String,
         otp: String
     ): DataResult<Trip>
+
+    /** Sends the driver's current GPS point for a trip assigned to this account. */
+    suspend fun reportLocation(tripId: String, latitude: Double, longitude: Double): DataResult<Unit>
 }

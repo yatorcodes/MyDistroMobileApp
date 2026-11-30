@@ -81,6 +81,20 @@ class NetworkTripRepository @Inject constructor(
             DataResult.Failure(AppError.Network(e.message ?: "Connection failed"))
         }
     }
+
+    override suspend fun reportLocation(
+        tripId: String,
+        latitude: Double,
+        longitude: Double
+    ): DataResult<Unit> {
+        return try {
+            val response = apiService.pingTripLocation(tripId, LocationPingRequest(latitude, longitude))
+            if (response.isSuccessful) DataResult.Success(Unit)
+            else response.toFailure("Could not save the location update")
+        } catch (e: Exception) {
+            DataResult.Failure(AppError.Network(e.message ?: "Connection failed"))
+        }
+    }
 }
 
 private val TripStatus.isActive: Boolean

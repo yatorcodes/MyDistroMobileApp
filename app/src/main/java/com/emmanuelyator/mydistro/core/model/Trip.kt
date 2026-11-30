@@ -16,7 +16,8 @@ data class Trip(
     val stops: List<TripStop>,
     val itemsOnBoard: List<TripItem>,
     val scheduledStartLabel: String,
-    val totalDistanceKm: Int
+    val totalDistanceKm: Int,
+    val routeGeometry: String? = null
 ) {
     val completedStopCount: Int get() = stops.count { it.status == StopStatus.COMPLETED }
 

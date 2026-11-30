@@ -108,6 +108,11 @@ class MockTripRepository @Inject constructor(
         trips.value = trips.value.map { if (it.id == tripId) updatedTrip else it }
         return DataResult.Success(updatedTrip)
     }
+
+    override suspend fun reportLocation(tripId: String, latitude: Double, longitude: Double): DataResult<Unit> {
+        return if (trips.value.any { it.id == tripId }) DataResult.Success(Unit)
+        else DataResult.Failure(AppError.Network("Trip is not assigned to this driver"))
+    }
 }
 
 private val TripStatus.isActive: Boolean
