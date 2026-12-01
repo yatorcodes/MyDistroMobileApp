@@ -1,5 +1,7 @@
 package com.emmanuelyator.mydistro.navigation
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -159,13 +162,19 @@ private fun NavGraphBuilder.onboardingGraph(navController: NavHostController) {
     }
 
     composable(Routes.ROLE_SELECTION) {
+        val context = LocalContext.current
         RoleSelectionScreen(
             onRoleSelected = { role ->
                 when (role) {
                     UserRole.DRIVER -> navController.navigate(Routes.DRIVER_LOGIN)
                     UserRole.CUSTOMER -> navController.navigate(Routes.CUSTOMER_LOGIN)
-                    UserRole.DISTRIBUTOR -> navController.navigate(Routes.DISTRIBUTOR_HOME)
-                    UserRole.FACTORY -> navController.navigate(Routes.CUSTOMER_COMING_SOON)
+                    UserRole.DISTRIBUTOR, UserRole.FACTORY -> {
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://logiflow-blush-eta.vercel.app/home")
+                        )
+                        runCatching { context.startActivity(intent) }
+                    }
                 }
             }
         )
@@ -219,6 +228,7 @@ private fun NavGraphBuilder.driverGraph(navController: NavHostController) {
     composable(Routes.DRIVER_PROFILE) {
         val viewModel: com.emmanuelyator.mydistro.feature.driver.profile.DriverProfileViewModel = androidx.hilt.navigation.compose.hiltViewModel()
         com.emmanuelyator.mydistro.feature.driver.profile.DriverProfileRoute(
+            viewModel = viewModel,
             onSignOut = {
                 viewModel.logout {
                     navController.navigate(Routes.ROLE_SELECTION) {

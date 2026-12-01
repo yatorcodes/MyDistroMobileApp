@@ -15,7 +15,10 @@ enum class CustomerPaymentMethod {
 /** Outcome of placing an order and waiting for payment to settle. */
 sealed interface CheckoutResult {
     data class Paid(val orderId: String, val message: String) : CheckoutResult
-    data class Failed(val message: String) : CheckoutResult
+    data class Failed(
+        val message: String,
+        val paidOrganizationIds: List<String> = emptyList()
+    ) : CheckoutResult
 }
 
 /**
@@ -49,7 +52,11 @@ class CustomerCheckout(
         if (validationError != null) {
             return CheckoutResult.Failed(validationError) to key
         }
-        val organizationId = items.map { it.product.organizationId.trim() }.distinct().single()
+        val groups = items.groupBy { it.product.organizationId.trim() }
+        if (groups.size > 1) {
+            return checkoutEachSupplier(groups.values.toList(), address, phoneNumber, method, onAuthorizationUrl) to key
+        }
+        val organizationId = groups.keys.single()
         val orderItems = items.map {
             OrderItemRequest(stockItemId = it.product.id, quantity = it.quantity)
         }
@@ -144,6 +151,52 @@ class CustomerCheckout(
         )
     }
 
+    /**
+     * One order and one existing payment per distributor. Each order keeps its
+     * own delivery OTP. A single-supplier cart does not use this path.
+     */
+    private suspend fun checkoutEachSupplier(
+        groups: List<List<CartItemUiModel>>,
+        address: DeliveryAddress?,
+        phoneNumber: String,
+        method: CustomerPaymentMethod,
+        onAuthorizationUrl: (String) -> Unit
+    ): CheckoutResult {
+        val paid = mutableListOf<String>()
+        val paidOrganizations = mutableListOf<String>()
+        for ((index, group) in groups.withIndex()) {
+            val (result, _) = checkout(
+                items = group,
+                address = address,
+                phoneNumber = phoneNumber,
+                idempotencyKey = newIdempotencyKey(),
+                method = method,
+                onAuthorizationUrl = onAuthorizationUrl
+            )
+            when (result) {
+                is CheckoutResult.Paid -> {
+                    paid += result.message
+                    paidOrganizations += group.first().product.organizationId.trim()
+                }
+                is CheckoutResult.Failed -> {
+                    val progress = if (paid.isEmpty()) {
+                        "No supplier has been paid yet."
+                    } else {
+                        "Already paid: ${paid.size} of ${groups.size}."
+                    }
+                    return CheckoutResult.Failed(
+                        message = "Supplier ${index + 1} of ${groups.size} was not paid. ${result.message} $progress",
+                        paidOrganizationIds = paidOrganizations
+                    )
+                }
+            }
+        }
+        return CheckoutResult.Paid(
+            orderId = "",
+            message = paid.joinToString(separator = " ")
+        )
+    }
+
     companion object {
         private const val CARD_POLL_TIMEOUT_MS = 300_000L
 
@@ -163,9 +216,6 @@ class CustomerCheckout(
             val orgIds = items.map { it.product.organizationId.trim() }.filter { it.isNotEmpty() }.distinct()
             if (orgIds.isEmpty()) {
                 return "These products are missing a supplier. Refresh the catalogue and try again."
-            }
-            if (orgIds.size > 1) {
-                return "Checkout is for one supplier at a time. Remove items from the other suppliers, then pay."
             }
             return null
         }

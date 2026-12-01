@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,13 +57,16 @@ import com.emmanuelyator.mydistro.core.designsystem.theme.Spacing
 
 @Composable
 fun DriverProfileRoute(
+    viewModel: DriverProfileViewModel,
     onSignOut: () -> Unit,
     onEditProfile: () -> Unit,
     onNotifications: () -> Unit,
     onPrivacySecurity: () -> Unit,
     onHelpSupport: () -> Unit
 ) {
+    val profile by viewModel.uiState.collectAsStateWithLifecycle()
     DriverProfileScreen(
+        profile = profile,
         onSignOut = onSignOut,
         onEditProfile = onEditProfile,
         onNotifications = onNotifications,
@@ -73,6 +77,7 @@ fun DriverProfileRoute(
 
 @Composable
 fun DriverProfileScreen(
+    profile: DriverProfileUiState,
     onSignOut: () -> Unit,
     onEditProfile: () -> Unit,
     onNotifications: () -> Unit,
@@ -129,7 +134,7 @@ fun DriverProfileScreen(
                     } else {
                         // "AM" placeholder to match Trips screen
                         Text(
-                            text = "AM",
+                            text = profile.initials.ifBlank { "…" },
                             style = MaterialTheme.typography.titleLarge,
                             color = MyDistroTheme.colors.onHeroSurface
                         )
@@ -157,13 +162,19 @@ fun DriverProfileScreen(
 
                 Column {
                     Text(
-                        text = "Alex Mutua",
+                        text = when {
+                            profile.isLoading -> "Loading account…"
+                            profile.fullName.isNotBlank() -> profile.fullName
+                            else -> "Signed in"
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         color = MyDistroTheme.colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(Spacing.xxs))
                     Text(
-                        text = "+254 712 345 678",
+                        text = profile.phoneNumber.ifBlank {
+                            profile.email.ifBlank { if (profile.isLoading) "" else "Signed in" }
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MyDistroTheme.colors.textSecondary
                     )
@@ -200,13 +211,13 @@ fun DriverProfileScreen(
                     Spacer(modifier = Modifier.width(Spacing.lg))
                     Column {
                         Text(
-                            text = "KDA 421X",
+                            text = profile.vehicleLabel,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MyDistroTheme.colors.textPrimary
                         )
                         Text(
-                            text = "Isuzu FRR • 10 Tonnes",
+                            text = "Assigned by your organization",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MyDistroTheme.colors.textSecondary
                         )

@@ -206,7 +206,11 @@ class CustomerCartViewModel @Inject constructor(
                     onComplete(result.orderId)
                 }
                 is CheckoutResult.Failed -> {
-                    // Keep the key so a retry of the same attempt stays idempotent until paid.
+                    val paid = result.paidOrganizationIds.toSet()
+                    if (paid.isNotEmpty()) {
+                        items.filter { it.product.organizationId.trim() in paid }
+                            .forEach { cartRepository.removeProduct(it.product.id) }
+                    }
                     checkoutState.update {
                         it.copy(
                             isCheckingOut = false,
