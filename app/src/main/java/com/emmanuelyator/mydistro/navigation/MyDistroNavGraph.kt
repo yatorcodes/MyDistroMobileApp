@@ -325,9 +325,15 @@ private fun NavGraphBuilder.customerGraph(navController: NavHostController) {
                     popUpTo(Routes.ROLE_SELECTION) { inclusive = true }
                 }
             },
-            onForgotPassword = { navController.navigate(Routes.CUSTOMER_SIGNUP) },
+            onForgotPassword = { navController.navigate(Routes.CUSTOMER_FORGOT_PASSWORD) },
             onCreateAccount = { navController.navigate(Routes.CUSTOMER_SIGNUP) },
             onSignUp = { navController.navigate(Routes.CUSTOMER_SIGNUP) }
+        )
+    }
+
+    composable(Routes.CUSTOMER_FORGOT_PASSWORD) {
+        com.emmanuelyator.mydistro.feature.customer.login.CustomerForgotPasswordRoute(
+            onBackClick = navController::popBackStackSafely
         )
     }
 

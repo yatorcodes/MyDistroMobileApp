@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.LocalShipping
@@ -57,6 +58,8 @@ import com.emmanuelyator.mydistro.core.designsystem.theme.Spacing
 import com.emmanuelyator.mydistro.core.model.Order
 import com.emmanuelyator.mydistro.core.model.OrderStatus
 import com.emmanuelyator.mydistro.core.model.OrderStatusTimeline
+import com.emmanuelyator.mydistro.core.model.TimelineMark
+import com.emmanuelyator.mydistro.core.model.timelineMarks
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -203,21 +206,20 @@ fun CustomerOrderStatusScreen(
                     .fillMaxWidth()
                     .padding(horizontal = Dimens.screenPadding)
             ) {
-                val currentIndex = OrderStatusTimeline.indexOf(order.status)
-                    .takeIf { it >= 0 } ?: OrderStatusTimeline.size
-
+                val marks = order.status.timelineMarks()
                 OrderStatusTimeline.forEachIndexed { index, status ->
-                    val isCompleted = index < currentIndex
-                    val isCurrent = index == currentIndex
-                    val isPending = index > currentIndex
-
+                    val mark = marks[index]
+                    val label = if (mark == TimelineMark.FAILED && status == OrderStatus.PAYMENT_PENDING) {
+                        "Payment failed"
+                    } else {
+                        status.label
+                    }
                     TimelineNode(
-                        status = status,
-                        isCompleted = isCompleted,
-                        isCurrent = isCurrent,
-                        isPending = isPending,
+                        label = label,
+                        mark = mark,
+                        showAwaitingPayment = mark == TimelineMark.CURRENT && status == OrderStatus.PAYMENT_PENDING,
                         isLast = index == OrderStatusTimeline.lastIndex,
-                        timestamp = if (isCompleted || isCurrent) {
+                        timestamp = if (mark != TimelineMark.PENDING) {
                             order.date.format(DateTimeFormatter.ofPattern("MMM d, yyyy • h:mm a"))
                         } else null
                     )
@@ -476,13 +478,16 @@ private fun SurfaceCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun TimelineNode(
-    status: OrderStatus,
-    isCompleted: Boolean,
-    isCurrent: Boolean,
-    isPending: Boolean,
+    label: String,
+    mark: TimelineMark,
+    showAwaitingPayment: Boolean,
     isLast: Boolean,
     timestamp: String?
 ) {
+    val isCompleted = mark == TimelineMark.COMPLETED
+    val isCurrent = mark == TimelineMark.CURRENT
+    val isFailed = mark == TimelineMark.FAILED
+    val isPending = mark == TimelineMark.PENDING
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -499,6 +504,7 @@ private fun TimelineNode(
                     .background(
                         when {
                             isCompleted -> MyDistroTheme.colors.success
+                            isFailed -> MaterialTheme.colorScheme.error
                             isCurrent -> MyDistroTheme.colors.warning
                             else -> Color.Transparent
                         }
@@ -507,6 +513,7 @@ private fun TimelineNode(
                         width = 2.dp,
                         color = when {
                             isCompleted -> MyDistroTheme.colors.success
+                            isFailed -> MaterialTheme.colorScheme.error
                             isCurrent -> MyDistroTheme.colors.warning
                             else -> MyDistroTheme.colors.border
                         },
@@ -514,9 +521,9 @@ private fun TimelineNode(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (isCompleted) {
+                if (isCompleted || isFailed) {
                     Icon(
-                        imageVector = Icons.Filled.Check,
+                        imageVector = if (isFailed) Icons.Filled.Close else Icons.Filled.Check,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
@@ -538,7 +545,7 @@ private fun TimelineNode(
                         .weight(1f)
                         .padding(vertical = 4.dp)
                         .background(
-                            if (isCompleted && !isCurrent) MyDistroTheme.colors.success
+                            if (isCompleted) MyDistroTheme.colors.success
                             else if (isCurrent) MyDistroTheme.colors.warning
                             else MyDistroTheme.colors.border
                         )
@@ -554,11 +561,15 @@ private fun TimelineNode(
                 .padding(bottom = 16.dp)
         ) {
             Text(
-                text = status.label,
+                text = label,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
+                    fontWeight = if (isCurrent || isFailed) FontWeight.Bold else FontWeight.Medium
                 ),
-                color = if (isPending) MyDistroTheme.colors.textSecondary else MyDistroTheme.colors.textPrimary
+                color = when {
+                    isFailed -> MaterialTheme.colorScheme.error
+                    isPending -> MyDistroTheme.colors.textSecondary
+                    else -> MyDistroTheme.colors.textPrimary
+                }
             )
 
             if (timestamp != null) {
@@ -570,7 +581,7 @@ private fun TimelineNode(
                 )
             }
 
-            if (isCurrent && status == OrderStatus.PAYMENT_PENDING) {
+            if (showAwaitingPayment) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Awaiting M-Pesa payment",
