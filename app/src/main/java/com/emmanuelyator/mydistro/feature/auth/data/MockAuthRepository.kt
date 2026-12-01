@@ -172,6 +172,32 @@ class MockAuthRepository @Inject constructor(
         }
     }
 
+    override suspend fun updateProfile(
+        fullName: String,
+        phoneNumber: String,
+        email: String,
+        shopName: String?
+    ): DataResult<AccountProfile> {
+        delay(200)
+        _session.value = _session.value?.copy(displayName = fullName.trim())
+        return DataResult.Success(
+            AccountProfile(
+                fullName = fullName.trim(),
+                phoneNumber = phoneNumber.trim(),
+                email = email.trim(),
+                organizationName = shopName?.trim()?.ifBlank { null }
+            )
+        )
+    }
+
+    override suspend fun changePassword(currentPassword: String, newPassword: String): DataResult<Unit> {
+        delay(200)
+        if (currentPassword.isBlank()) {
+            return DataResult.Failure(AppError.Network("Current password is incorrect"))
+        }
+        return DataResult.Success(Unit)
+    }
+
     override suspend fun uploadAvatar(bytes: ByteArray, mimeType: String): DataResult<AccountProfile> {
         delay(200)
         val current = currentProfile()

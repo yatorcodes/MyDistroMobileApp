@@ -2,6 +2,9 @@ package com.emmanuelyator.mydistro.feature.customer.data
 
 import com.emmanuelyator.mydistro.core.model.Order
 import com.emmanuelyator.mydistro.core.model.OrderStatus
+import com.emmanuelyator.mydistro.core.model.OrderStatusTimeline
+import com.emmanuelyator.mydistro.core.model.TimelineMark
+import com.emmanuelyator.mydistro.core.model.timelineMarks
 import com.emmanuelyator.mydistro.feature.customer.orders.CustomerOrderStatusUiState
 import com.emmanuelyator.mydistro.feature.customer.orders.canCancel
 import java.time.LocalDateTime
@@ -28,6 +31,23 @@ class OrderStatusMappingTest {
         )
 
         assertFalse(state.canCancel())
+    }
+
+    @Test
+    fun failedPaymentStopsBeforePaid() {
+        val marks = OrderStatus.PAYMENT_FAILED.timelineMarks()
+        assertEquals(TimelineMark.COMPLETED, marks[OrderStatusTimeline.indexOf(OrderStatus.SUBMITTED)])
+        assertEquals(TimelineMark.COMPLETED, marks[OrderStatusTimeline.indexOf(OrderStatus.CONFIRMED)])
+        assertEquals(TimelineMark.FAILED, marks[OrderStatusTimeline.indexOf(OrderStatus.PAYMENT_PENDING)])
+        assertEquals(TimelineMark.PENDING, marks[OrderStatusTimeline.indexOf(OrderStatus.PAID)])
+        assertEquals(TimelineMark.PENDING, marks[OrderStatusTimeline.indexOf(OrderStatus.CLOSED)])
+    }
+
+    @Test
+    fun deliveredOrderClosesTheTimeline() {
+        val marks = OrderStatus.DELIVERED.timelineMarks()
+        assertEquals(TimelineMark.COMPLETED, marks[OrderStatusTimeline.indexOf(OrderStatus.DELIVERED)])
+        assertEquals(TimelineMark.COMPLETED, marks[OrderStatusTimeline.indexOf(OrderStatus.CLOSED)])
     }
 
     @Test

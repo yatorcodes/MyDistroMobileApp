@@ -40,13 +40,20 @@ fun CustomerEditProfileRoute(
     viewModel: CustomerProfileViewModel = hiltViewModel()
 ) {
     val profile by viewModel.uiState.collectAsStateWithLifecycle()
-    CustomerEditProfileScreen(profile = profile, onBack = onBack)
+    CustomerEditProfileScreen(
+        profile = profile,
+        onBack = onBack,
+        onSave = { firstName, lastName, phone, email, shopName, onFinished ->
+            viewModel.save(firstName, lastName, phone, email, shopName, onFinished)
+        }
+    )
 }
 
 @Composable
 fun CustomerEditProfileScreen(
     profile: CustomerProfileUiState,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSave: (String, String, String, String, String, (Boolean, String) -> Unit) -> Unit
 ) {
     val nameParts = profile.fullName.trim().split(" ").filter { it.isNotBlank() }
     var firstName by remember(profile.fullName) {
@@ -59,7 +66,6 @@ fun CustomerEditProfileScreen(
     var email by remember(profile.email) { mutableStateOf(profile.email) }
     var shopName by remember(profile.shopTitle) { mutableStateOf(profile.shopTitle) }
 
-    var isSaving by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -139,14 +145,13 @@ fun CustomerEditProfileScreen(
             
             MyDistroPrimaryButton(
                 text = "Save Changes",
-                loading = isSaving,
+                loading = profile.isSaving,
                 onClick = {
-                    scope.launch {
-                        isSaving = true
-                        // Simulate network call
-                        kotlinx.coroutines.delay(1000)
-                        isSaving = false
-                        snackbarHostState.showSnackbar("This screen shows your account. It does not change the server.")
+                    onSave(firstName, lastName, phone, email, shopName) { saved, message ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(message)
+                            if (saved) onBack()
+                        }
                     }
                 }
             )

@@ -196,12 +196,8 @@ private fun NavGraphBuilder.driverGraph(navController: NavHostController) {
     }
 
     composable(Routes.DRIVER_PASSWORD_SETUP) {
-        ComingSoonScreen(
-            title = "Password Setup",
-            description = "Driver accounts are provisioned by your distributor. " +
-                "First-time password setup and reset will be handled here once the " +
-                "backend issues reset tokens.",
-            onBack = navController::popBackStackSafely
+        com.emmanuelyator.mydistro.feature.customer.login.CustomerForgotPasswordRoute(
+            onBackClick = navController::popBackStackSafely
         )
     }
 
@@ -329,9 +325,15 @@ private fun NavGraphBuilder.customerGraph(navController: NavHostController) {
                     popUpTo(Routes.ROLE_SELECTION) { inclusive = true }
                 }
             },
-            onForgotPassword = { navController.navigate(Routes.CUSTOMER_SIGNUP) },
+            onForgotPassword = { navController.navigate(Routes.CUSTOMER_FORGOT_PASSWORD) },
             onCreateAccount = { navController.navigate(Routes.CUSTOMER_SIGNUP) },
             onSignUp = { navController.navigate(Routes.CUSTOMER_SIGNUP) }
+        )
+    }
+
+    composable(Routes.CUSTOMER_FORGOT_PASSWORD) {
+        com.emmanuelyator.mydistro.feature.customer.login.CustomerForgotPasswordRoute(
+            onBackClick = navController::popBackStackSafely
         )
     }
 

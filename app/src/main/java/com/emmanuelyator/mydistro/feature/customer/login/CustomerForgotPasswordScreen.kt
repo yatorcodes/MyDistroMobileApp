@@ -71,7 +71,7 @@ fun CustomerForgotPasswordScreen(
             when (uiState.step) {
                 ForgotPasswordStep.REQUEST_CODE -> {
                     Text(
-                        text = "Enter the phone number or email on the account. We will send a 6-digit reset code.",
+                        text = "Enter the phone number or email on the account. The 6-digit code is emailed when the account has an email address.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -40,13 +40,20 @@ fun DriverEditProfileRoute(
     viewModel: DriverProfileViewModel = hiltViewModel()
 ) {
     val profile by viewModel.uiState.collectAsStateWithLifecycle()
-    DriverEditProfileScreen(profile = profile, onBack = onBack)
+    DriverEditProfileScreen(
+        profile = profile,
+        onBack = onBack,
+        onSave = { firstName, lastName, phone, email, onFinished ->
+            viewModel.save(firstName, lastName, phone, email, onFinished)
+        }
+    )
 }
 
 @Composable
 fun DriverEditProfileScreen(
     profile: DriverProfileUiState,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSave: (String, String, String, String, (Boolean, String) -> Unit) -> Unit
 ) {
     val nameParts = profile.fullName.trim().split(" ").filter { it.isNotBlank() }
     var firstName by remember(profile.fullName) {
@@ -139,11 +146,13 @@ fun DriverEditProfileScreen(
             
             MyDistroPrimaryButton(
                 text = "Save Changes",
+                loading = profile.isSaving,
                 onClick = {
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            "Your organization manages this account. These details match the person who signed in."
-                        )
+                    onSave(firstName, lastName, phone, email) { saved, message ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(message)
+                            if (saved) onBack()
+                        }
                     }
                 }
             )

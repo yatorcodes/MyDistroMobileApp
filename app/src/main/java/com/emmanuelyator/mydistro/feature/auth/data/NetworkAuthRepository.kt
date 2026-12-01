@@ -262,6 +262,41 @@ class NetworkAuthRepository @Inject constructor(
         }
     }
 
+    override suspend fun updateProfile(
+        fullName: String,
+        phoneNumber: String,
+        email: String,
+        shopName: String?
+    ): DataResult<AccountProfile> {
+        return try {
+            val response = apiService.updateProfile(
+                UpdateProfileRequest(
+                    fullName = fullName.trim(),
+                    email = email.trim().ifBlank { null },
+                    phoneNumber = phoneNumber.trim(),
+                    shopName = shopName?.trim()?.ifBlank { null }
+                )
+            )
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                val profile = body.toAccountProfile()
+                _session.value = _session.value?.copy(displayName = profile.fullName)
+                DataResult.Success(profile)
+            } else {
+                DataResult.Failure(AppError.Network(response.errorMessage("The profile could not be saved")))
+            }
+        } catch (e: Exception) {
+            DataResult.Failure(AppError.Network(e.message ?: "Connection failed"))
+        }
+    }
+
+    override suspend fun changePassword(currentPassword: String, newPassword: String): DataResult<Unit> =
+        messageCall {
+            apiService.changePassword(
+                ChangePasswordRequest(currentPassword, newPassword)
+            )
+        }
+
     override suspend fun uploadAvatar(bytes: ByteArray, mimeType: String): DataResult<AccountProfile> {
         if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) {
             return DataResult.Failure(AppError.Network("Choose a photo up to 5 MB"))
