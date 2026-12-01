@@ -17,6 +17,9 @@ data class CustomerProfileUiState(
     val fullName: String = "",
     val phoneNumber: String = "",
     val email: String = "",
+    val avatarUrl: String = "",
+    val avatarMessage: String = "",
+    val isSavingAvatar: Boolean = false,
     val shopTitle: String = "",
     val shopDetail: String = "",
     val isLoading: Boolean = true
@@ -58,6 +61,23 @@ class CustomerProfileViewModel @Inject constructor(
         }
     }
 
+    fun uploadAvatar(bytes: ByteArray, mimeType: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSavingAvatar = true, avatarMessage = "")
+            when (val result = authRepository.uploadAvatar(bytes, mimeType)) {
+                is DataResult.Success -> _uiState.value = _uiState.value.copy(
+                    avatarUrl = result.data.avatarUrl.orEmpty(),
+                    isSavingAvatar = false,
+                    avatarMessage = ""
+                )
+                is DataResult.Failure -> _uiState.value = _uiState.value.copy(
+                    isSavingAvatar = false,
+                    avatarMessage = "The photo could not be saved. Try again."
+                )
+            }
+        }
+    }
+
     fun logout() {
         viewModelScope.launch {
             authRepository.logout()
@@ -74,6 +94,7 @@ private fun AccountProfile?.toUiState(addressLabel: String?, addressSummary: Str
         fullName = profile?.fullName.orEmpty(),
         phoneNumber = profile?.phoneNumber.orEmpty(),
         email = profile?.email.orEmpty(),
+        avatarUrl = profile?.avatarUrl.orEmpty(),
         shopTitle = shopTitle,
         shopDetail = addressSummary?.takeIf { it.isNotBlank() && it != shopTitle }.orEmpty(),
         isLoading = false

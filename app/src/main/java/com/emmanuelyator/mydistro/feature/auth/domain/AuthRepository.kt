@@ -23,7 +23,8 @@ data class AccountProfile(
     val fullName: String,
     val phoneNumber: String,
     val email: String,
-    val organizationName: String?
+    val organizationName: String?,
+    val avatarUrl: String? = null
 )
 
 /**
@@ -67,6 +68,9 @@ interface AuthRepository {
 
     /** Name, phone, and email of whoever is signed in. */
     suspend fun currentProfile(): DataResult<AccountProfile>
+
+    /** Saves the signed-in customer's photo. Drivers cannot replace their own photo. */
+    suspend fun uploadAvatar(bytes: ByteArray, mimeType: String): DataResult<AccountProfile>
 
     /** Profile of the signed-in driver, for the dashboard header. */
     suspend fun currentDriver(): DataResult<Driver>

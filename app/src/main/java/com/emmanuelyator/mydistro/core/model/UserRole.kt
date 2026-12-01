@@ -24,7 +24,11 @@ data class Driver(
     val available: Boolean = true,
     val approvalStatus: String? = null,
     val pendingFullName: String? = null,
-    val pendingPhoneNumber: String? = null
+    val pendingPhoneNumber: String? = null,
+    val vehicleMake: String? = null,
+    val vehicleModel: String? = null,
+    val vehicleType: String? = null,
+    val vehicleImageUrl: String? = null
 ) {
     /** "Alex Mwangi" -> "Alex", for the dashboard greeting. */
     val firstName: String get() = fullName.substringBefore(' ')

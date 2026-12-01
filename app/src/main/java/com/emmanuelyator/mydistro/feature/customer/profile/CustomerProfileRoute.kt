@@ -2,6 +2,7 @@ package com.emmanuelyator.mydistro.feature.customer.profile
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,9 +40,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,8 +65,14 @@ fun CustomerProfileRoute(
     onHelpSupport: () -> Unit
 ) {
     val profile by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     CustomerProfileScreen(
         profile = profile,
+        onAvatarPicked = { uri ->
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@CustomerProfileScreen
+            val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+            viewModel.uploadAvatar(bytes, mime)
+        },
         onSignOut = {
             viewModel.logout()
             onLoggedOut()
@@ -83,18 +87,18 @@ fun CustomerProfileRoute(
 @Composable
 fun CustomerProfileScreen(
     profile: CustomerProfileUiState,
+    onAvatarPicked: (Uri) -> Unit,
     onSignOut: () -> Unit,
     onEditProfile: () -> Unit,
     onDeliveryAddresses: () -> Unit,
     onPrivacySecurity: () -> Unit,
     onHelpSupport: () -> Unit
 ) {
-    var profileImageUri by remember { mutableStateOf<Uri?>(null) }
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
         onResult = { uri ->
-            if (uri != null) {
-                profileImageUri = uri
+            if (uri != null && !profile.isSavingAvatar) {
+                onAvatarPicked(uri)
             }
         }
     )
@@ -129,9 +133,9 @@ fun CustomerProfileScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (profileImageUri != null) {
+                    if (profile.avatarUrl.isNotBlank()) {
                         AsyncImage(
-                            model = profileImageUri,
+                            model = profile.avatarUrl,
                             contentDescription = "Profile picture",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
@@ -182,6 +186,15 @@ fun CustomerProfileScreen(
                         color = MyDistroTheme.colors.textSecondary
                     )
                 }
+            }
+
+            if (profile.avatarMessage.isNotBlank()) {
+                Spacer(modifier = Modifier.height(Spacing.sm))
+                Text(
+                    text = profile.avatarMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
 
             if (profile.hasShop) {

@@ -1,5 +1,6 @@
 package com.emmanuelyator.mydistro.feature.auth.data
 
+import com.emmanuelyator.mydistro.BuildConfig
 import com.emmanuelyator.mydistro.core.common.AppError
 import com.emmanuelyator.mydistro.core.common.DataResult
 import com.emmanuelyator.mydistro.core.common.Validators
@@ -10,6 +11,9 @@ import com.emmanuelyator.mydistro.feature.auth.domain.AccountProfile
 import com.emmanuelyator.mydistro.feature.auth.domain.AuthRepository
 import com.emmanuelyator.mydistro.feature.auth.domain.AuthSession
 import com.google.gson.JsonParser
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -159,12 +163,7 @@ class NetworkAuthRepository @Inject constructor(
             val body = response.body()
             if (response.isSuccessful && body != null) {
                 DataResult.Success(
-                    AccountProfile(
-                        fullName = body.fullName.orEmpty().ifBlank { "Customer" },
-                        phoneNumber = body.phoneNumber.orEmpty(),
-                        email = body.email.orEmpty(),
-                        organizationName = body.organizationName?.takeIf { it.isNotBlank() }
-                    )
+                    body.toAccountProfile()
                 )
             } else {
                 DataResult.Failure(AppError.Network(response.errorMessage("Could not load your account")))
@@ -228,12 +227,17 @@ class NetworkAuthRepository @Inject constructor(
                         id = body.id,
                         fullName = body.fullName?.takeIf { it.isNotBlank() } ?: currentSession.displayName,
                         phoneNumber = body.phoneNumber.orEmpty(),
-                        vehicleRegistration = "—",
+                        vehicleRegistration = body.vehicleRegistration?.takeIf { it.isNotBlank() } ?: "—",
                         email = body.email,
                         available = body.available ?: true,
                         approvalStatus = body.approvalStatus,
                         pendingFullName = body.pendingFullName,
-                        pendingPhoneNumber = body.pendingPhoneNumber
+                        pendingPhoneNumber = body.pendingPhoneNumber,
+                        vehicleMake = body.vehicleMake,
+                        vehicleModel = body.vehicleModel,
+                        vehicleType = body.vehicleType,
+                        vehicleImageUrl = body.vehicleImageUrl.toAbsoluteUrl(),
+                        avatarUrl = body.avatarUrl.toAbsoluteUrl()
                     )
                 )
             } else {
@@ -258,10 +262,46 @@ class NetworkAuthRepository @Inject constructor(
         }
     }
 
+    override suspend fun uploadAvatar(bytes: ByteArray, mimeType: String): DataResult<AccountProfile> {
+        if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) {
+            return DataResult.Failure(AppError.Network("Choose a photo up to 5 MB"))
+        }
+        return try {
+            val body = bytes.toRequestBody((mimeType.ifBlank { "image/jpeg" }).toMediaTypeOrNull())
+            val part = MultipartBody.Part.createFormData("avatar", "avatar.jpg", body)
+            val response = apiService.uploadAvatar(part)
+            val profile = response.body()
+            if (response.isSuccessful && profile != null) {
+                DataResult.Success(profile.toAccountProfile())
+            } else {
+                DataResult.Failure(AppError.Network(response.errorMessage("The photo could not be saved")))
+            }
+        } catch (e: Exception) {
+            DataResult.Failure(AppError.Network(e.message ?: "Connection failed"))
+        }
+    }
+
     override suspend fun logout() {
         tokenStore.clear()
         _session.value = null
     }
+}
+
+private fun UserProfileDto.toAccountProfile(): AccountProfile = AccountProfile(
+    fullName = fullName.orEmpty().ifBlank { "Customer" },
+    phoneNumber = phoneNumber.orEmpty(),
+    email = email.orEmpty(),
+    organizationName = organizationName?.takeIf { it.isNotBlank() },
+    avatarUrl = avatarUrl.toAbsoluteUrl()
+)
+
+private fun String?.toAbsoluteUrl(): String? {
+    val value = this?.takeIf { it.isNotBlank() } ?: return null
+    if (value.startsWith("http://") || value.startsWith("https://")) {
+        return value
+    }
+    val base = BuildConfig.BASE_URL.trimEnd('/')
+    return if (value.startsWith("/")) base + value else "$base/$value"
 }
 
 private fun String.toLoginIdentifier(): String {

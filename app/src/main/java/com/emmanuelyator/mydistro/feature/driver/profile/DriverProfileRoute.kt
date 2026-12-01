@@ -1,8 +1,5 @@
 package com.emmanuelyator.mydistro.feature.driver.profile
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -17,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -26,7 +24,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -38,9 +35,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,16 +78,6 @@ fun DriverProfileScreen(
     onPrivacySecurity: () -> Unit,
     onHelpSupport: () -> Unit
 ) {
-    var profileImageUri by remember { mutableStateOf<Uri?>(null) }
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri ->
-            if (uri != null) {
-                profileImageUri = uri
-            }
-        }
-    )
-
     Scaffold(
         topBar = {
             MyDistroTopBar(title = "Profile")
@@ -116,44 +100,21 @@ fun DriverProfileScreen(
                     modifier = Modifier
                         .size(Dimens.avatarLg)
                         .clip(CircleShape)
-                        .background(MyDistroTheme.colors.heroSurface)
-                        .clickable {
-                            photoPickerLauncher.launch(
-                                androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
+                        .background(MyDistroTheme.colors.heroSurface),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (profileImageUri != null) {
+                    if (profile.avatarUrl.isNotBlank()) {
                         AsyncImage(
-                            model = profileImageUri,
+                            model = profile.avatarUrl,
                             contentDescription = "Profile picture",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        // "AM" placeholder to match Trips screen
                         Text(
                             text = profile.initials.ifBlank { "…" },
                             style = MaterialTheme.typography.titleLarge,
                             color = MyDistroTheme.colors.onHeroSurface
-                        )
-                    }
-                    
-                    // Small camera icon overlay to indicate it's clickable
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.PhotoCamera,
-                            contentDescription = "Upload photo",
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -178,6 +139,12 @@ fun DriverProfileScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MyDistroTheme.colors.textSecondary
                     )
+                    Spacer(modifier = Modifier.height(Spacing.xxs))
+                    Text(
+                        text = "Your organization manages this photo",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MyDistroTheme.colors.textTertiary
+                    )
                 }
             }
 
@@ -196,31 +163,53 @@ fun DriverProfileScreen(
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LocalShipping,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(modifier = Modifier.width(Spacing.lg))
-                    Column {
-                        Text(
-                            text = profile.vehicleLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MyDistroTheme.colors.textPrimary
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (profile.vehicleImageUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = profile.vehicleImageUrl,
+                            contentDescription = profile.vehicleLabel,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(168.dp)
+                                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
+                            contentScale = ContentScale.Crop
                         )
-                        Text(
-                            text = "Assigned by your organization",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MyDistroTheme.colors.textSecondary
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.lg),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LocalShipping,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
                         )
+                        Spacer(modifier = Modifier.width(Spacing.lg))
+                        Column {
+                            Text(
+                                text = profile.vehicleLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MyDistroTheme.colors.textPrimary
+                            )
+                            val details = listOf(profile.vehicleMake, profile.vehicleModel)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" ")
+                            Text(
+                                text = details.ifBlank {
+                                    if (profile.vehicleLabel == "No vehicle assigned") {
+                                        "Your organization will assign one"
+                                    } else {
+                                        "Assigned by your organization"
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MyDistroTheme.colors.textSecondary
+                            )
+                        }
                     }
                 }
             }

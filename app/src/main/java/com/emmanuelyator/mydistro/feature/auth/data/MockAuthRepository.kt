@@ -172,6 +172,16 @@ class MockAuthRepository @Inject constructor(
         }
     }
 
+    override suspend fun uploadAvatar(bytes: ByteArray, mimeType: String): DataResult<AccountProfile> {
+        delay(200)
+        val current = currentProfile()
+        return if (current is DataResult.Success) {
+            DataResult.Success(current.data.copy(avatarUrl = "https://example.invalid/avatar"))
+        } else {
+            current
+        }
+    }
+
     override suspend fun logout() {
         tokenStore.clear()
         _session.value = null
