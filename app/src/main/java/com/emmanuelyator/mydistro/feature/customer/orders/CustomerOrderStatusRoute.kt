@@ -1,7 +1,10 @@
 package com.emmanuelyator.mydistro.feature.customer.orders
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.LocalShipping
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,12 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.emmanuelyator.mydistro.core.designsystem.component.MyDistroTopBar
 import com.emmanuelyator.mydistro.core.designsystem.component.OrderStatusBadge
@@ -184,6 +193,9 @@ fun CustomerOrderStatusScreen(
                 Spacer(modifier = Modifier.height(Spacing.md))
             }
 
+            OrderSummaryCard(order)
+            DriverDeliveryCard(order)
+
             Spacer(modifier = Modifier.height(Spacing.lg))
 
             Column(
@@ -316,6 +328,149 @@ fun CustomerOrderStatusScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OrderSummaryCard(order: Order) {
+    SurfaceCard {
+        Text(
+            text = order.itemSummary,
+            style = MaterialTheme.typography.titleMedium,
+            color = MyDistroTheme.colors.textPrimary
+        )
+        Spacer(modifier = Modifier.height(Spacing.xs))
+        Text(
+            text = order.totalLabel,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MyDistroTheme.colors.textPrimary
+        )
+        if (!order.deliveryAddress.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(Spacing.sm))
+            Text(
+                text = order.deliveryAddress,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MyDistroTheme.colors.textSecondary
+            )
+        }
+        order.lines.filter { it.quantity > 0 }.forEach { line ->
+            Spacer(modifier = Modifier.height(Spacing.xs))
+            Text(
+                text = "${line.quantity} × KSh ${"%,d".format(line.lineTotalKes)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MyDistroTheme.colors.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun DriverDeliveryCard(order: Order) {
+    val context = LocalContext.current
+    val hasDriver = !order.driverName.isNullOrBlank() || !order.driverPhone.isNullOrBlank()
+    SurfaceCard {
+        Text(
+            text = "Your driver",
+            style = MaterialTheme.typography.labelLarge,
+            color = MyDistroTheme.colors.textTertiary
+        )
+        Spacer(modifier = Modifier.height(Spacing.md))
+        if (!hasDriver) {
+            Text(
+                text = "A driver will appear here once your order is dispatched.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MyDistroTheme.colors.textSecondary
+            )
+            return@SurfaceCard
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(Dimens.avatarLg)
+                    .clip(CircleShape)
+                    .background(MyDistroTheme.colors.heroSurface),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!order.driverAvatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = order.driverAvatarUrl,
+                        contentDescription = order.driverName,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = null,
+                        tint = MyDistroTheme.colors.onHeroSurface
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(Spacing.lg))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = order.driverName?.ifBlank { "Driver" } ?: "Driver",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MyDistroTheme.colors.textPrimary
+                )
+                if (!order.vehicleRegistration.isNullOrBlank()) {
+                    Text(
+                        text = order.vehicleRegistration,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MyDistroTheme.colors.textSecondary
+                    )
+                }
+            }
+        }
+        if (!order.driverPhone.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(Spacing.md))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${order.driverPhone}")))
+                    }
+                    .padding(vertical = Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Call, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(Spacing.sm))
+                Text(order.driverPhone, style = MaterialTheme.typography.bodyLarge, color = MyDistroTheme.colors.textPrimary)
+            }
+        }
+        if (!order.driverEmail.isNullOrBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${order.driverEmail}")))
+                    }
+                    .padding(vertical = Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(Spacing.sm))
+                Text(order.driverEmail, style = MaterialTheme.typography.bodyLarge, color = MyDistroTheme.colors.textPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SurfaceCard(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.screenPadding, vertical = Spacing.sm)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(Spacing.lg)
+    ) {
+        content()
     }
 }
 

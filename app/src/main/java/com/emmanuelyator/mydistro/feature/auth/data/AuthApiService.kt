@@ -1,10 +1,13 @@
 package com.emmanuelyator.mydistro.feature.auth.data
 
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 
 interface AuthApiService {
     @POST("api/auth/login")
@@ -27,6 +30,10 @@ interface AuthApiService {
 
     @GET("api/users/me")
     suspend fun currentUser(): Response<UserProfileDto>
+
+    @Multipart
+    @POST("api/users/me/avatar")
+    suspend fun uploadAvatar(@Part avatar: MultipartBody.Part): Response<UserProfileDto>
 
     @GET("api/v1/drivers/me")
     suspend fun driverProfile(): Response<DriverSelfProfileDto>
@@ -91,7 +98,13 @@ data class DriverSelfProfileDto(
     val approvalStatus: String? = null,
     val available: Boolean? = null,
     val pendingFullName: String? = null,
-    val pendingPhoneNumber: String? = null
+    val pendingPhoneNumber: String? = null,
+    val vehicleRegistration: String? = null,
+    val vehicleMake: String? = null,
+    val vehicleModel: String? = null,
+    val vehicleType: String? = null,
+    val vehicleImageUrl: String? = null,
+    val avatarUrl: String? = null
 )
 
 data class UserProfileDto(
@@ -100,5 +113,6 @@ data class UserProfileDto(
     val email: String? = null,
     val phoneNumber: String? = null,
     val role: String? = null,
-    val organizationName: String? = null
+    val organizationName: String? = null,
+    val avatarUrl: String? = null
 )

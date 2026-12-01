@@ -1,6 +1,8 @@
 package com.emmanuelyator.mydistro.feature.customer.data
 
+import com.emmanuelyator.mydistro.BuildConfig
 import com.emmanuelyator.mydistro.core.model.Order
+import com.emmanuelyator.mydistro.core.model.OrderLine
 import com.emmanuelyator.mydistro.core.model.OrderStatus
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -20,8 +22,27 @@ fun OrderResponseDto.toOrder(): Order {
         itemSummary = summary,
         totalKes = totalAmount?.toInt() ?: 0,
         date = parseBackendTime(placedAt) ?: LocalDateTime.now(),
-        orderNumber = orderNumber
+        orderNumber = orderNumber,
+        deliveryAddress = deliveryAddress,
+        lines = items.orEmpty().map { item ->
+            OrderLine(
+                quantity = item.quantity ?: 0,
+                lineTotalKes = item.lineTotal?.toInt() ?: 0
+            )
+        },
+        driverName = driverName,
+        driverPhone = driverPhone,
+        driverEmail = driverEmail,
+        driverAvatarUrl = driverAvatarUrl.toAbsoluteApiUrl(),
+        vehicleRegistration = vehicleRegistration
     )
+}
+
+private fun String?.toAbsoluteApiUrl(): String? {
+    val value = this?.takeIf { it.isNotBlank() } ?: return null
+    if (value.startsWith("http://") || value.startsWith("https://")) return value
+    val base = BuildConfig.BASE_URL.trimEnd('/')
+    return if (value.startsWith("/")) base + value else "$base/$value"
 }
 
 fun mapOrderStatus(raw: String?): OrderStatus = when (raw?.uppercase()) {

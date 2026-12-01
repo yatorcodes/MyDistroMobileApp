@@ -53,7 +53,12 @@ data class OrderResponseDto(
     val placedAt: String? = null,
     val items: List<OrderItemResponseDto>? = null,
     val deliveryAddress: String? = null,
-    val organizationId: String? = null
+    val organizationId: String? = null,
+    val driverName: String? = null,
+    val driverPhone: String? = null,
+    val driverEmail: String? = null,
+    val driverAvatarUrl: String? = null,
+    val vehicleRegistration: String? = null
 )
 
 data class OrderItemResponseDto(

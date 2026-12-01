@@ -16,6 +16,10 @@ data class DriverProfileUiState(
     val phoneNumber: String = "",
     val email: String = "",
     val vehicleRegistration: String = "",
+    val vehicleMake: String = "",
+    val vehicleModel: String = "",
+    val vehicleImageUrl: String = "",
+    val avatarUrl: String = "",
     val isLoading: Boolean = true
 ) {
     val initials: String
@@ -55,6 +59,10 @@ class DriverProfileViewModel @Inject constructor(
                 phoneNumber = driver?.phoneNumber?.takeIf { it.isNotBlank() } ?: account?.phoneNumber.orEmpty(),
                 email = driver?.email?.takeIf { it.isNotBlank() } ?: account?.email.orEmpty(),
                 vehicleRegistration = driver?.vehicleRegistration.orEmpty(),
+                vehicleMake = driver?.vehicleMake.orEmpty(),
+                vehicleModel = driver?.vehicleModel.orEmpty(),
+                vehicleImageUrl = driver?.vehicleImageUrl.orEmpty(),
+                avatarUrl = driver?.avatarUrl.orEmpty(),
                 isLoading = false
             )
         }
