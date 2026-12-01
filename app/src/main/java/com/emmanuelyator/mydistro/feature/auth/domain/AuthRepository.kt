@@ -72,6 +72,20 @@ interface AuthRepository {
     /** Saves the signed-in customer's photo. Drivers cannot replace their own photo. */
     suspend fun uploadAvatar(bytes: ByteArray, mimeType: String): DataResult<AccountProfile>
 
+    /**
+     * Writes the signed-in person's name, phone, and email.
+     * A driver's name and phone wait for the organization; the email is saved immediately.
+     */
+    suspend fun updateProfile(
+        fullName: String,
+        phoneNumber: String,
+        email: String,
+        shopName: String?
+    ): DataResult<AccountProfile>
+
+    /** Replaces the signed-in password. The current password may be a temporary one. */
+    suspend fun changePassword(currentPassword: String, newPassword: String): DataResult<Unit>
+
     /** Profile of the signed-in driver, for the dashboard header. */
     suspend fun currentDriver(): DataResult<Driver>
 

@@ -196,12 +196,8 @@ private fun NavGraphBuilder.driverGraph(navController: NavHostController) {
     }
 
     composable(Routes.DRIVER_PASSWORD_SETUP) {
-        ComingSoonScreen(
-            title = "Password Setup",
-            description = "Driver accounts are provisioned by your distributor. " +
-                "First-time password setup and reset will be handled here once the " +
-                "backend issues reset tokens.",
-            onBack = navController::popBackStackSafely
+        com.emmanuelyator.mydistro.feature.customer.login.CustomerForgotPasswordRoute(
+            onBackClick = navController::popBackStackSafely
         )
     }
 

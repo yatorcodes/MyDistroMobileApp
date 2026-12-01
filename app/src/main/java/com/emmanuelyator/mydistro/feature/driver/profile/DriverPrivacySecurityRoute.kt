@@ -26,6 +26,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.emmanuelyator.mydistro.feature.customer.profile.PrivacySecurityViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -41,14 +44,24 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun DriverPrivacySecurityRoute(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: PrivacySecurityViewModel = hiltViewModel()
 ) {
-    DriverPrivacySecurityScreen(onBack = onBack)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DriverPrivacySecurityScreen(
+        onBack = onBack,
+        isSaving = state.isChangingPassword,
+        onChangePassword = viewModel::changePassword
+    )
 }
 
 @Composable
 fun DriverPrivacySecurityScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isSaving: Boolean = false,
+    onChangePassword: (String, String, String, (Boolean, String) -> Unit) -> Unit = { _, _, _, done ->
+        done(false, "Password change is unavailable.")
+    }
 ) {
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
@@ -57,7 +70,6 @@ fun DriverPrivacySecurityScreen(
     var biometricEnabled by remember { mutableStateOf(true) }
     var locationTrackingEnabled by remember { mutableStateOf(true) }
 
-    var isSaving by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -118,6 +130,12 @@ fun DriverPrivacySecurityScreen(
                 color = MyDistroTheme.colors.textTertiary,
                 modifier = Modifier.padding(bottom = Spacing.sm)
             )
+            Text(
+                text = "Signed in with the temporary password from your email? Type that as the current password, then choose your own.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MyDistroTheme.colors.textSecondary,
+                modifier = Modifier.padding(bottom = Spacing.lg)
+            )
             
             MyDistroPasswordField(
                 value = currentPassword,
@@ -153,21 +171,17 @@ fun DriverPrivacySecurityScreen(
             Spacer(modifier = Modifier.height(Spacing.xxl))
             
             MyDistroPrimaryButton(
-                text = "Update Security Settings",
+                text = "Update password",
                 loading = isSaving,
                 onClick = {
-                    scope.launch {
-                        isSaving = true
-                        kotlinx.coroutines.delay(1000)
-                        isSaving = false
-                        
-                        if (newPassword.isNotEmpty() && newPassword != confirmPassword) {
-                            snackbarHostState.showSnackbar("New passwords do not match!")
-                        } else {
-                            currentPassword = ""
-                            newPassword = ""
-                            confirmPassword = ""
-                            snackbarHostState.showSnackbar("Security settings updated securely")
+                    onChangePassword(currentPassword, newPassword, confirmPassword) { saved, message ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(message)
+                            if (saved) {
+                                currentPassword = ""
+                                newPassword = ""
+                                confirmPassword = ""
+                            }
                         }
                     }
                 }

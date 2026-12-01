@@ -26,6 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -41,14 +43,24 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun CustomerPrivacySecurityRoute(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: PrivacySecurityViewModel = hiltViewModel()
 ) {
-    CustomerPrivacySecurityScreen(onBack = onBack)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    CustomerPrivacySecurityScreen(
+        onBack = onBack,
+        isSaving = state.isChangingPassword,
+        onChangePassword = viewModel::changePassword
+    )
 }
 
 @Composable
 fun CustomerPrivacySecurityScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isSaving: Boolean = false,
+    onChangePassword: (String, String, String, (Boolean, String) -> Unit) -> Unit = { _, _, _, done ->
+        done(false, "Password change is unavailable.")
+    }
 ) {
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
@@ -57,7 +69,6 @@ fun CustomerPrivacySecurityScreen(
     var biometricEnabled by remember { mutableStateOf(true) }
     var twoFactorEnabled by remember { mutableStateOf(false) }
 
-    var isSaving by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -153,21 +164,17 @@ fun CustomerPrivacySecurityScreen(
             Spacer(modifier = Modifier.height(Spacing.xxl))
             
             MyDistroPrimaryButton(
-                text = "Update Security Settings",
+                text = "Update password",
                 loading = isSaving,
                 onClick = {
-                    scope.launch {
-                        isSaving = true
-                        kotlinx.coroutines.delay(1000)
-                        isSaving = false
-                        
-                        if (newPassword.isNotEmpty() && newPassword != confirmPassword) {
-                            snackbarHostState.showSnackbar("New passwords do not match!")
-                        } else {
-                            currentPassword = ""
-                            newPassword = ""
-                            confirmPassword = ""
-                            snackbarHostState.showSnackbar("Security settings updated securely")
+                    onChangePassword(currentPassword, newPassword, confirmPassword) { saved, message ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(message)
+                            if (saved) {
+                                currentPassword = ""
+                                newPassword = ""
+                                confirmPassword = ""
+                            }
                         }
                     }
                 }

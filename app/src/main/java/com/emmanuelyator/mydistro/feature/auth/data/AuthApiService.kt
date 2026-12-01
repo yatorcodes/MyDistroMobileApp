@@ -7,6 +7,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 
 interface AuthApiService {
@@ -30,6 +31,12 @@ interface AuthApiService {
 
     @GET("api/users/me")
     suspend fun currentUser(): Response<UserProfileDto>
+
+    @PUT("api/users/me")
+    suspend fun updateProfile(@Body request: UpdateProfileRequest): Response<UserProfileDto>
+
+    @POST("api/users/me/password")
+    suspend fun changePassword(@Body request: ChangePasswordRequest): Response<MessageResponse>
 
     @Multipart
     @POST("api/users/me/avatar")
@@ -88,6 +95,18 @@ data class ResetPasswordRequest(
 
 data class MessageResponse(
     val message: String? = null
+)
+
+data class UpdateProfileRequest(
+    val fullName: String,
+    val email: String?,
+    val phoneNumber: String,
+    val shopName: String? = null
+)
+
+data class ChangePasswordRequest(
+    val currentPassword: String,
+    val newPassword: String
 )
 
 data class DriverSelfProfileDto(
