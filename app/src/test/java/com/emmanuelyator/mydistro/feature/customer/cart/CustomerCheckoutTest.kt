@@ -42,9 +42,9 @@ class CustomerCheckoutTest {
     )
 
     @Test
-    fun `rejects a cart that mixes suppliers before calling the API`() = runBlocking {
+    fun `places one order and one payment for each supplier`() = runBlocking {
         val repo = FakeOrderRepository()
-        val checkout = CustomerCheckout(repo, pollIntervalMs = 1, pollTimeoutMs = 10, delay = {})
+        val checkout = CustomerCheckout(repo, pollIntervalMs = 1, pollTimeoutMs = 500, delay = {})
 
         val (result, _) = checkout.checkout(
             items = listOf(
@@ -55,9 +55,8 @@ class CustomerCheckoutTest {
             phoneNumber = "0712345678"
         )
 
-        assertTrue(result is CheckoutResult.Failed)
-        assertTrue((result as CheckoutResult.Failed).message.contains("one supplier"))
-        assertEquals(0, repo.placeOrderCalls)
+        assertTrue(result is CheckoutResult.Paid)
+        assertEquals(2, repo.placeOrderCalls)
     }
 
     @Test
@@ -219,7 +218,7 @@ class CustomerCheckoutTest {
             lastItems = items
             return DataResult.Success(
                 Order(
-                    id = "order-1",
+                    id = "order-$placeOrderCalls",
                     status = OrderStatus.PAYMENT_PENDING,
                     itemSummary = "items",
                     totalKes = 1_500,

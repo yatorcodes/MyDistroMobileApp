@@ -22,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,23 +36,28 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun DriverEditProfileRoute(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: DriverProfileViewModel = hiltViewModel()
 ) {
-    DriverEditProfileScreen(onBack = onBack)
+    val profile by viewModel.uiState.collectAsStateWithLifecycle()
+    DriverEditProfileScreen(profile = profile, onBack = onBack)
 }
 
 @Composable
 fun DriverEditProfileScreen(
+    profile: DriverProfileUiState,
     onBack: () -> Unit
 ) {
-    // Initial mock values
-    var firstName by remember { mutableStateOf("Alex") }
-    var lastName by remember { mutableStateOf("Mutua") }
-    var phone by remember { mutableStateOf("+254 712 345 678") }
-    var email by remember { mutableStateOf("alex.mutua@example.com") }
-    var driverId by remember { mutableStateOf("DRV-8492") }
+    val nameParts = profile.fullName.trim().split(" ").filter { it.isNotBlank() }
+    var firstName by remember(profile.fullName) {
+        mutableStateOf(nameParts.firstOrNull().orEmpty())
+    }
+    var lastName by remember(profile.fullName) {
+        mutableStateOf(nameParts.drop(1).joinToString(" "))
+    }
+    var phone by remember(profile.phoneNumber) { mutableStateOf(profile.phoneNumber) }
+    var email by remember(profile.email) { mutableStateOf(profile.email) }
 
-    var isSaving by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -119,10 +126,10 @@ fun DriverEditProfileScreen(
             
             // Read-only field for Driver ID
             MyDistroTextField(
-                value = driverId,
+                value = profile.vehicleLabel,
                 onValueChange = { },
-                label = "Driver ID (Read Only)",
-                placeholder = "Driver ID",
+                label = "Vehicle (Read Only)",
+                placeholder = "Assigned by your organization",
                 leadingIcon = Icons.Outlined.Badge,
                 enabled = false
             )
@@ -132,14 +139,11 @@ fun DriverEditProfileScreen(
             
             MyDistroPrimaryButton(
                 text = "Save Changes",
-                loading = isSaving,
                 onClick = {
                     scope.launch {
-                        isSaving = true
-                        // Simulate network call
-                        kotlinx.coroutines.delay(1000)
-                        isSaving = false
-                        snackbarHostState.showSnackbar("Profile updated successfully")
+                        snackbarHostState.showSnackbar(
+                            "Your organization manages this account. These details match the person who signed in."
+                        )
                     }
                 }
             )

@@ -22,7 +22,8 @@ enum class OrderStatus {
     CANCELLED,
     PAYMENT_FAILED,
     DELIVERY_FAILED,
-    DISPUTED;
+    DISPUTED,
+    UNKNOWN;
 
     val isTerminal: Boolean
         get() = this in setOf(CLOSED, CANCELLED, DELIVERY_FAILED, DISPUTED)
