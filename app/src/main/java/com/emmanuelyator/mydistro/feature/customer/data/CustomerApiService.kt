@@ -73,6 +73,15 @@ data class OrderPageDto(
     val content: List<OrderResponseDto> = emptyList()
 )
 
+data class CartPaymentRequest(
+    val orderIds: List<String>,
+    val phoneNumber: String? = null,
+    val idempotencyKey: String? = null,
+    val provider: String? = null
+)
+
+data class DeliveryFeeResponse(val deliveryFee: Double? = null)
+
 data class PaymentInitiateRequest(
     val orderId: String,
     val phoneNumber: String? = null,
@@ -180,6 +189,9 @@ interface CustomerApiService {
     @POST("api/v1/orders")
     suspend fun createOrder(@Body request: OrderRequest): Response<OrderResponseDto>
 
+    @GET("api/v1/orders/delivery-fee")
+    suspend fun deliveryFee(): Response<DeliveryFeeResponse>
+
     @GET("api/v1/orders")
     suspend fun getOrders(
         @Query("page") page: Int = 0,
@@ -191,6 +203,9 @@ interface CustomerApiService {
 
     @POST("api/v1/payments/initiate")
     suspend fun initiatePayment(@Body request: PaymentInitiateRequest): Response<PaymentInitiateResponse>
+
+    @POST("api/v1/payments/initiate-cart")
+    suspend fun initiateCartPayment(@Body request: CartPaymentRequest): Response<PaymentInitiateResponse>
 
     @GET("api/v1/payments/{orderId}/status")
     suspend fun getPaymentStatus(@Path("orderId") orderId: String): Response<PaymentStatusResponse>

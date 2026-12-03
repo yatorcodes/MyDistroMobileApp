@@ -66,6 +66,46 @@ class NetworkOrderRepository @Inject constructor(
         }
     }
 
+    override suspend fun initiateCartPayment(
+        orderIds: List<String>,
+        phoneNumber: String,
+        idempotencyKey: String,
+        provider: String
+    ): DataResult<PaymentInitiateResponse> {
+        return try {
+            val response = api.initiateCartPayment(
+                CartPaymentRequest(
+                    orderIds = orderIds,
+                    phoneNumber = phoneNumber.takeIf { it.isNotBlank() },
+                    idempotencyKey = idempotencyKey,
+                    provider = provider
+                )
+            )
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                DataResult.Success(body)
+            } else {
+                response.toFailure("The payment request could not be sent.")
+            }
+        } catch (e: Exception) {
+            e.toConnectionFailure()
+        }
+    }
+
+    override suspend fun deliveryFeeKes(): DataResult<Int> {
+        return try {
+            val response = api.deliveryFee()
+            val fee = response.body()?.deliveryFee
+            if (response.isSuccessful && fee != null) {
+                DataResult.Success(fee.toInt())
+            } else {
+                response.toFailure("The delivery fee could not be loaded.")
+            }
+        } catch (e: Exception) {
+            e.toConnectionFailure()
+        }
+    }
+
     override suspend fun initiatePayment(
         orderId: String,
         phoneNumber: String,

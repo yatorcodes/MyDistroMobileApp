@@ -32,6 +32,16 @@ interface OrderRepository {
         idempotencyKey: String,
         provider: String = "MPESA"
     ): DataResult<PaymentInitiateResponse>
+
+    /** One M-Pesa prompt for every distributor order in the cart. */
+    suspend fun initiateCartPayment(
+        orderIds: List<String>,
+        phoneNumber: String,
+        idempotencyKey: String,
+        provider: String = "MPESA"
+    ): DataResult<PaymentInitiateResponse>
+
+    suspend fun deliveryFeeKes(): DataResult<Int>
     suspend fun getOrder(orderId: String): DataResult<Order>
     suspend fun getPaymentStatus(orderId: String): DataResult<PaymentStatusResponse>
     suspend fun getOrderPayments(orderId: String): DataResult<com.emmanuelyator.mydistro.feature.customer.data.PaymentResponseDto>

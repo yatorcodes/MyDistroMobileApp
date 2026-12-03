@@ -40,11 +40,17 @@ data class CartUiState(
     val addressError: String? = null,
     val isSavingAddress: Boolean = false,
     val isCheckingOut: Boolean = false,
+    val paymentConfirmed: Boolean = false,
+    val deliveryFeeKes: Int? = null,
     val checkoutError: String? = null,
     val paymentMessage: String? = null
 ) {
-    val grandTotal: Int get() = items.sumOf { it.totalCost }
-    val canCheckout: Boolean = items.isNotEmpty() && selectedAddress != null && !isCheckingOut
+    val supplierCount: Int
+        get() = items.map { it.product.organizationId.trim() }.filter { it.isNotEmpty() }.distinct().size
+    val grandTotal: Int
+        get() = items.sumOf { it.totalCost } + (deliveryFeeKes ?: 0) * supplierCount
+    val canCheckout: Boolean =
+        items.isNotEmpty() && selectedAddress != null && deliveryFeeKes != null && !isCheckingOut && !paymentConfirmed
 }
 
 /**
@@ -84,6 +90,20 @@ class CustomerCartViewModel @Inject constructor(
 
     init {
         refreshAddresses()
+        refreshDeliveryFee()
+    }
+
+    fun refreshDeliveryFee() {
+        viewModelScope.launch {
+            when (val result = orderRepository.deliveryFeeKes()) {
+                is DataResult.Success -> checkoutState.update {
+                    it.copy(deliveryFeeKes = result.data.coerceAtLeast(0), checkoutError = null)
+                }
+                is DataResult.Failure -> checkoutState.update {
+                    it.copy(deliveryFeeKes = null, checkoutError = result.error.message)
+                }
+            }
+        }
     }
 
     fun refreshAddresses() {
@@ -179,7 +199,7 @@ class CustomerCartViewModel @Inject constructor(
         if (checkoutState.value.isCheckingOut) return
         viewModelScope.launch {
             checkoutState.update {
-                it.copy(isCheckingOut = true, checkoutError = null, paymentMessage = null)
+                it.copy(isCheckingOut = true, paymentConfirmed = false, checkoutError = null, paymentMessage = null)
             }
             val items = uiState.value.items
             val address = checkoutState.value.selectedAddress
@@ -195,7 +215,24 @@ class CustomerCartViewModel @Inject constructor(
             when (result) {
                 is CheckoutResult.Paid -> {
                     paymentIdempotencyKey = null
-                    cartRepository.clear()
+                    checkoutState.update {
+                        it.copy(
+                            isCheckingOut = false,
+                            paymentConfirmed = true,
+                            paymentMessage = null,
+                            checkoutError = null
+                        )
+                    }
+                    kotlinx.coroutines.delay(1_200)
+                    removeOrganizations(items, result.organizationIds)
+                    checkoutState.update {
+                        it.copy(paymentConfirmed = false, paymentMessage = result.message)
+                    }
+                    if (result.orderId.isNotBlank()) onComplete(result.orderId)
+                }
+                is CheckoutResult.Awaiting -> {
+                    paymentIdempotencyKey = null
+                    removeOrganizations(items, result.paidOrganizationIds + result.organizationId)
                     checkoutState.update {
                         it.copy(
                             isCheckingOut = false,
@@ -221,6 +258,13 @@ class CustomerCartViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun removeOrganizations(items: List<CartItemUiModel>, organizationIds: List<String>) {
+        val paid = organizationIds.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (paid.isEmpty()) return
+        items.filter { it.product.organizationId.trim() in paid }
+            .forEach { cartRepository.removeProduct(it.product.id) }
     }
 
     fun resetCheckoutState() {
