@@ -65,6 +65,15 @@ class MockOrderRepository @Inject constructor() : OrderRepository {
         return DataResult.Success(order)
     }
 
+    override suspend fun initiateCartPayment(
+        orderIds: List<String>,
+        phoneNumber: String,
+        idempotencyKey: String,
+        provider: String
+    ): DataResult<PaymentInitiateResponse> = initiatePayment(orderIds.first(), phoneNumber, idempotencyKey, provider)
+
+    override suspend fun deliveryFeeKes(): DataResult<Int> = DataResult.Success(0)
+
     override suspend fun initiatePayment(
         orderId: String,
         phoneNumber: String,

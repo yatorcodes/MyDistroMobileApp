@@ -1,6 +1,5 @@
 package com.emmanuelyator.mydistro.feature.customer.cart
 
-import com.emmanuelyator.mydistro.core.common.AppError
 import com.emmanuelyator.mydistro.core.common.DataResult
 import com.emmanuelyator.mydistro.core.model.DeliveryAddress
 import com.emmanuelyator.mydistro.feature.customer.data.OrderItemRequest
@@ -14,7 +13,20 @@ enum class CustomerPaymentMethod {
 
 /** Outcome of placing an order and waiting for payment to settle. */
 sealed interface CheckoutResult {
-    data class Paid(val orderId: String, val message: String) : CheckoutResult
+    data class Paid(
+        val orderId: String,
+        val message: String,
+        val organizationIds: List<String> = emptyList()
+    ) : CheckoutResult
+
+    /** The order exists and M-Pesa has not failed. Open it and keep the other suppliers in the cart. */
+    data class Awaiting(
+        val orderId: String,
+        val organizationId: String,
+        val message: String,
+        val paidOrganizationIds: List<String> = emptyList()
+    ) : CheckoutResult
+
     data class Failed(
         val message: String,
         val paidOrganizationIds: List<String> = emptyList()
@@ -106,13 +118,20 @@ class CustomerCheckout(
                             }
                         )
                         return when (paid) {
-                            is DataResult.Success ->
+                            is PaymentWait.Settled ->
                                 CheckoutResult.Paid(
                                     orderId = orderId,
-                                    message = "$promptMessage Order ${placed.data.orderNumber ?: orderId} is paid."
+                                    message = "$promptMessage Order ${placed.data.orderNumber ?: orderId} is paid.",
+                                    organizationIds = listOf(organizationId)
                                 ) to key
-                            is DataResult.Failure ->
-                                CheckoutResult.Failed(paid.error.message) to key
+                            is PaymentWait.Declined ->
+                                CheckoutResult.Failed(paid.message) to key
+                            is PaymentWait.Pending ->
+                                CheckoutResult.Awaiting(
+                                    orderId = orderId,
+                                    organizationId = organizationId,
+                                    message = paid.message
+                                ) to key
                         }
                     }
                 }
@@ -120,22 +139,28 @@ class CustomerCheckout(
         }
     }
 
+    private sealed interface PaymentWait {
+        data object Settled : PaymentWait
+        data class Declined(val message: String) : PaymentWait
+        data class Pending(val message: String) : PaymentWait
+    }
+
     private suspend fun awaitPayment(
         orderId: String,
         timeoutMs: Long = pollTimeoutMs,
         waitingMessage: String
-    ): DataResult<Unit> {
+    ): PaymentWait {
         val deadline = System.currentTimeMillis() + timeoutMs
         var lastFailure: String? = null
         while (System.currentTimeMillis() < deadline) {
             when (val status = orderRepository.getPaymentStatus(orderId)) {
                 is DataResult.Success -> {
                     when (status.data.status?.uppercase()) {
-                        "CONFIRMED", "RECONCILED" -> return DataResult.Success(Unit)
+                        "CONFIRMED", "RECONCILED" -> return PaymentWait.Settled
                         "FAILED", "REVERSED" -> {
                             val reason = status.data.failureReason?.takeIf { it.isNotBlank() }
                                 ?: "Payment was not completed. You can try again."
-                            return DataResult.Failure(AppError.Validation(reason))
+                            return PaymentWait.Declined(reason)
                         }
                         else -> lastFailure = status.data.failureReason
                     }
@@ -144,16 +169,12 @@ class CustomerCheckout(
             }
             delay(pollIntervalMs)
         }
-        return DataResult.Failure(
-            AppError.Validation(
-                lastFailure?.takeIf { it.isNotBlank() } ?: waitingMessage
-            )
-        )
+        return PaymentWait.Pending(lastFailure?.takeIf { it.isNotBlank() } ?: waitingMessage)
     }
 
     /**
-     * One order and one existing payment per distributor. Each order keeps its
-     * own delivery OTP. A single-supplier cart does not use this path.
+     * One order per distributor, then one M-Pesa prompt for the sum. Each order
+     * keeps its own delivery code. A single-supplier cart does not use this path.
      */
     private suspend fun checkoutEachSupplier(
         groups: List<List<CartItemUiModel>>,
@@ -162,39 +183,64 @@ class CustomerCheckout(
         method: CustomerPaymentMethod,
         onAuthorizationUrl: (String) -> Unit
     ): CheckoutResult {
-        val paid = mutableListOf<String>()
-        val paidOrganizations = mutableListOf<String>()
-        for ((index, group) in groups.withIndex()) {
-            val (result, _) = checkout(
-                items = group,
-                address = address,
-                phoneNumber = phoneNumber,
-                idempotencyKey = newIdempotencyKey(),
-                method = method,
-                onAuthorizationUrl = onAuthorizationUrl
-            )
-            when (result) {
-                is CheckoutResult.Paid -> {
-                    paid += result.message
-                    paidOrganizations += group.first().product.organizationId.trim()
+        val placed = mutableListOf<com.emmanuelyator.mydistro.core.model.Order>()
+        val organizations = mutableListOf<String>()
+        for (group in groups) {
+            val organizationId = group.first().product.organizationId.trim()
+            val orderItems = group.map { OrderItemRequest(stockItemId = it.product.id, quantity = it.quantity) }
+            when (val result = orderRepository.placeOrder(organizationId, address!!, orderItems)) {
+                is DataResult.Failure -> {
+                    placed.forEach { orderRepository.cancelOrder(it.id, "Cart checkout stopped before payment") }
+                    return CheckoutResult.Failed(result.error.message)
                 }
-                is CheckoutResult.Failed -> {
-                    val progress = if (paid.isEmpty()) {
-                        "No supplier has been paid yet."
-                    } else {
-                        "Already paid: ${paid.size} of ${groups.size}."
+                is DataResult.Success -> {
+                    placed += result.data
+                    organizations += organizationId
+                }
+            }
+        }
+        if (method == CustomerPaymentMethod.CARD) {
+            placed.forEach { orderRepository.cancelOrder(it.id, "Card checkout is one distributor at a time") }
+            return CheckoutResult.Failed("Pay distributors separately when using a card.")
+        }
+        val anchor = placed.first()
+        when (
+            val initiated = orderRepository.initiateCartPayment(
+                orderIds = placed.map { it.id },
+                phoneNumber = phoneNumber.trim(),
+                idempotencyKey = newIdempotencyKey(),
+                provider = "MPESA"
+            )
+        ) {
+            is DataResult.Failure -> {
+                placed.forEach { orderRepository.cancelOrder(it.id, "Cart payment was not sent") }
+                return CheckoutResult.Failed(initiated.error.message)
+            }
+            is DataResult.Success -> {
+                val paid = awaitPayment(
+                    anchor.id,
+                    waitingMessage = "Still waiting for M-Pesa. Complete the prompt on your phone, then open the order to check status."
+                )
+                val numbers = placed.mapNotNull { it.orderNumber }.joinToString(", ")
+                return when (paid) {
+                    is PaymentWait.Settled -> CheckoutResult.Paid(
+                        orderId = anchor.id,
+                        message = "Payment received for $numbers.",
+                        organizationIds = organizations
+                    )
+                    is PaymentWait.Declined -> {
+                        placed.forEach { orderRepository.cancelOrder(it.id, "M-Pesa payment was declined") }
+                        CheckoutResult.Failed(paid.message)
                     }
-                    return CheckoutResult.Failed(
-                        message = "Supplier ${index + 1} of ${groups.size} was not paid. ${result.message} $progress",
-                        paidOrganizationIds = paidOrganizations
+                    is PaymentWait.Pending -> CheckoutResult.Awaiting(
+                        orderId = anchor.id,
+                        organizationId = organizations.first(),
+                        message = paid.message,
+                        paidOrganizationIds = organizations.drop(1)
                     )
                 }
             }
         }
-        return CheckoutResult.Paid(
-            orderId = "",
-            message = paid.joinToString(separator = " ")
-        )
     }
 
     companion object {

@@ -228,6 +228,15 @@ class CustomerCheckoutTest {
             )
         }
 
+        override suspend fun initiateCartPayment(
+            orderIds: List<String>,
+            phoneNumber: String,
+            idempotencyKey: String,
+            provider: String
+        ) = initiatePayment(orderIds.first(), phoneNumber, idempotencyKey, provider)
+
+        override suspend fun deliveryFeeKes() = com.emmanuelyator.mydistro.core.common.DataResult.Success(0)
+
         override suspend fun initiatePayment(
             orderId: String,
             phoneNumber: String,

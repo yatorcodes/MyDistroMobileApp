@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Payments
@@ -80,7 +81,7 @@ fun CustomerCartRoute(
     var paymentMethod by remember { mutableStateOf(CustomerPaymentMethod.MPESA) }
     val context = LocalContext.current
 
-    if (uiState.paymentMessage != null) {
+    if (uiState.paymentMessage != null && !uiState.paymentConfirmed) {
         showPaymentSheet = false
     }
 
@@ -224,14 +225,28 @@ fun CustomerCartRoute(
                     )
                     Spacer(modifier = Modifier.height(Spacing.xxl))
                 }
-                if (uiState.isCheckingOut) {
+                if (uiState.paymentConfirmed) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = "Payment received",
+                        tint = Color(0xFF16A34A),
+                        modifier = Modifier.size(72.dp)
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.md))
+                    Text(
+                        text = "Payment received",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color(0xFF16A34A),
+                        textAlign = TextAlign.Center
+                    )
+                } else if (uiState.isCheckingOut) {
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(Spacing.md))
                     Text(
                         text = if (paymentMethod == CustomerPaymentMethod.CARD) {
                             "Finish the card payment in the browser. This screen updates when Paystack confirms it."
                         } else {
-                            "Confirming payment…"
+                            "Waiting for M-Pesa. The check appears as soon as the payment is confirmed."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MyDistroTheme.colors.textSecondary,
@@ -299,12 +314,36 @@ fun CustomerCartScreen(
                         .fillMaxWidth()
                         .padding(Dimens.screenPadding)
                 ) {
-                    MyDistroPrimaryButton(
-                        text = "Checkout - KSh %,d".format(uiState.grandTotal),
-                        onClick = onCheckout,
-                        enabled = !uiState.isCheckingOut,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Column {
+                        if (uiState.deliveryFeeKes == null && uiState.checkoutError != null) {
+                            Text(
+                                text = uiState.checkoutError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = Spacing.sm)
+                            )
+                        }
+                        if (uiState.deliveryFeeKes != null && uiState.deliveryFeeKes > 0 && uiState.supplierCount > 0) {
+                            Text(
+                                text = "Includes KSh %,d delivery for each distributor".format(uiState.deliveryFeeKes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MyDistroTheme.colors.textSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = Spacing.sm)
+                            )
+                        }
+                        MyDistroPrimaryButton(
+                            text = "Checkout - KSh %,d".format(uiState.grandTotal),
+                            onClick = onCheckout,
+                            enabled = uiState.canCheckout,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }
