@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.emmanuelyator.mydistro.BuildConfig
 import com.emmanuelyator.mydistro.R
 import com.emmanuelyator.mydistro.core.designsystem.component.DiamondLogo
 import com.emmanuelyator.mydistro.core.designsystem.component.PhotoHeroBackground
@@ -264,7 +265,9 @@ fun DriverLoginScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            PrototypeHint()
+            if (BuildConfig.USE_MOCK_DATA) {
+                PrototypeHint()
+            }
         }
     }
 }

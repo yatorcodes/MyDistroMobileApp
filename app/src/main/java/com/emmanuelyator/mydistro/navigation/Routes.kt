@@ -48,6 +48,9 @@ object Routes {
     // --- Customer ---
     const val CUSTOMER_LOGIN = "customer/login"
     const val CUSTOMER_SIGNUP = "customer/signup"
+    const val CUSTOMER_VERIFY = "customer/verify?identifier={identifier}"
+    fun customerVerify(identifier: String) =
+        "customer/verify?identifier=${android.net.Uri.encode(identifier)}"
     const val CUSTOMER_FORGOT_PASSWORD = "customer/forgot-password"
     const val CUSTOMER_HOME = "customer/home"
     const val CUSTOMER_ORDERS = "customer/orders"

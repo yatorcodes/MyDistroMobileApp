@@ -31,6 +31,7 @@ data class CustomerLoginUiState(
 
 sealed interface CustomerLoginEvent {
     data object LoginSucceeded : CustomerLoginEvent
+    data class AccountNotVerified(val identifier: String) : CustomerLoginEvent
 }
 
 @HiltViewModel
@@ -92,10 +93,18 @@ class CustomerLoginViewModel @Inject constructor(
                 val result = authRepository.loginCustomer(current.identifier, current.password)
             ) {
                 is DataResult.Success -> _events.send(CustomerLoginEvent.LoginSucceeded)
-                is DataResult.Failure -> _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    formError = result.error.message
-                )
+                is DataResult.Failure -> {
+                    val message = result.error.message
+                    if (message.contains("not verified", ignoreCase = true)) {
+                        _uiState.value = _uiState.value.copy(isSubmitting = false, formError = null)
+                        _events.send(CustomerLoginEvent.AccountNotVerified(current.identifier.trim()))
+                    } else {
+                        _uiState.value = _uiState.value.copy(
+                            isSubmitting = false,
+                            formError = message
+                        )
+                    }
+                }
             }
         }
     }

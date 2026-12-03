@@ -50,4 +50,16 @@ object PasswordRules {
         password.length < MIN_LENGTH -> "Password must be at least $MIN_LENGTH characters."
         else -> null
     }
+
+    /** Matches the account password rule enforced by the backend. */
+    fun accountPolicyError(password: String): String? {
+        if (password.length !in 8..72) return "Password must be 8–72 characters."
+        val hasLower = password.any { it.isLowerCase() }
+        val hasUpper = password.any { it.isUpperCase() }
+        val hasDigit = password.any { it.isDigit() }
+        if (!hasLower || !hasUpper || !hasDigit) {
+            return "Password needs an upper-case letter, a lower-case letter, and a digit."
+        }
+        return null
+    }
 }

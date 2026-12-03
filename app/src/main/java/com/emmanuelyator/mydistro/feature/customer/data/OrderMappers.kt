@@ -47,7 +47,7 @@ private fun String?.toAbsoluteApiUrl(): String? {
 
 fun mapOrderStatus(raw: String?): OrderStatus = when (raw?.uppercase()) {
     "PENDING" -> OrderStatus.PAYMENT_PENDING
-    "CONFIRMED" -> OrderStatus.CONFIRMED
+    "CONFIRMED" -> OrderStatus.PAID
     "PROCESSING", "READY_TO_PACK" -> OrderStatus.PAID
     "AWAITING_DISPATCH" -> OrderStatus.DISPATCHED
     "IN_TRANSIT" -> OrderStatus.IN_TRANSIT

@@ -3,6 +3,8 @@ package com.emmanuelyator.mydistro.feature.customer.signup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emmanuelyator.mydistro.core.common.DataResult
+import com.emmanuelyator.mydistro.core.common.PasswordRules
+import com.emmanuelyator.mydistro.core.common.Validators
 import com.emmanuelyator.mydistro.feature.auth.domain.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,32 +43,43 @@ class CustomerSignupViewModel @Inject constructor(
 
     fun onRegisterClicked() {
         val currentState = _uiState.value
-        if (currentState.password != currentState.confirmPassword) {
-            _uiState.value = currentState.copy(errorMessage = "Passwords do not match")
+        val error = when {
+            currentState.fullName.isBlank() -> "Enter your full name."
+            !Validators.isValidKenyanPhone(currentState.phoneNumber) ->
+                "Enter a valid Kenyan phone number."
+            !Validators.isValidEmail(currentState.email) ->
+                "Enter the email address where we should send the verification code."
+            PasswordRules.accountPolicyError(currentState.password) != null ->
+                PasswordRules.accountPolicyError(currentState.password)
+            currentState.password != currentState.confirmPassword -> "Passwords do not match."
+            else -> null
+        }
+        if (error != null) {
+            _uiState.value = currentState.copy(errorMessage = error)
             return
         }
-        _uiState.value = currentState.copy(showOtpMethodDialog = true)
+        register()
     }
 
     fun dismissOtpMethodDialog() {
         _uiState.value = _uiState.value.copy(showOtpMethodDialog = false)
     }
 
-    fun register(preferredOtpMethod: String) {
+    private fun register() {
         _uiState.value = _uiState.value.copy(
             showOtpMethodDialog = false,
-            isLoading = true, 
+            isLoading = true,
             errorMessage = null
         )
-        
+
         viewModelScope.launch {
             val currentState = _uiState.value
             val result = authRepository.registerCustomer(
                 fullName = currentState.fullName,
                 phone = currentState.phoneNumber,
-                email = currentState.email.takeIf { it.isNotBlank() },
+                email = currentState.email.trim(),
                 password = currentState.password,
-                preferredOtpMethod = preferredOtpMethod
+                preferredOtpMethod = "EMAIL"
             )
             
             when (result) {
@@ -79,7 +92,7 @@ class CustomerSignupViewModel @Inject constructor(
                 is DataResult.Failure -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = result.error.message ?: "Registration failed"
+                        errorMessage = result.error.message.ifBlank { "Registration failed" }
                     )
                 }
             }
@@ -107,5 +120,9 @@ data class SignupUiState(
     val errorMessage: String? = null
 ) {
     val isFormValid: Boolean
-        get() = fullName.isNotBlank() && phoneNumber.isNotBlank() && password.isNotBlank() && password == confirmPassword
+        get() = fullName.isNotBlank() &&
+            Validators.isValidKenyanPhone(phoneNumber) &&
+            Validators.isValidEmail(email) &&
+            PasswordRules.accountPolicyError(password) == null &&
+            password == confirmPassword
 }
