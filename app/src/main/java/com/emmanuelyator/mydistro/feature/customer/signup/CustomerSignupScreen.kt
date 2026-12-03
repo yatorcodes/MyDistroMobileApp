@@ -15,7 +15,6 @@ import com.emmanuelyator.mydistro.core.designsystem.component.MyDistroPrimaryBut
 import com.emmanuelyator.mydistro.core.designsystem.theme.Dimens
 import com.emmanuelyator.mydistro.core.designsystem.theme.Spacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomerSignupRoute(
     onBackClick: () -> Unit,
@@ -26,8 +25,9 @@ fun CustomerSignupRoute(
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
+            val email = uiState.email.trim()
             viewModel.consumeSuccess()
-            onNavigateToOtp(uiState.phoneNumber)
+            onNavigateToOtp(email)
         }
     }
 
@@ -39,14 +39,10 @@ fun CustomerSignupRoute(
         onEmailChange = viewModel::updateEmail,
         onPasswordChange = viewModel::updatePassword,
         onConfirmPasswordChange = viewModel::updateConfirmPassword,
-        onRegisterClick = viewModel::onRegisterClicked,
-        onErrorDismiss = viewModel::consumeError,
-        onMethodSelected = { method -> viewModel.register(method) },
-        onDismissMethodDialog = viewModel::dismissOtpMethodDialog
+        onRegisterClick = viewModel::onRegisterClicked
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomerSignupScreen(
     uiState: SignupUiState,
@@ -56,10 +52,7 @@ fun CustomerSignupScreen(
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onConfirmPasswordChange: (String) -> Unit,
-    onRegisterClick: () -> Unit,
-    onErrorDismiss: () -> Unit,
-    onMethodSelected: (String) -> Unit,
-    onDismissMethodDialog: () -> Unit
+    onRegisterClick: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -77,7 +70,7 @@ fun CustomerSignupScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = "Please fill in your details below to get started.",
+                text = "Use the email you can open now. We send a 6-digit code there to finish creating the account.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -114,7 +107,7 @@ fun CustomerSignupScreen(
             MyDistroTextField(
                 value = uiState.email,
                 onValueChange = onEmailChange,
-                label = "Email Address (Optional)",
+                label = "Email Address",
                 placeholder = "e.g. user@example.com",
                 keyboardType = KeyboardType.Email,
                 enabled = !uiState.isLoading
@@ -125,7 +118,7 @@ fun CustomerSignupScreen(
                 value = uiState.password,
                 onValueChange = onPasswordChange,
                 label = "Password",
-                placeholder = "Create a password",
+                placeholder = "8+ characters, upper, lower, and a digit",
                 keyboardType = KeyboardType.Password,
                 visualTransformation = PasswordVisualTransformation(),
                 enabled = !uiState.isLoading
@@ -152,56 +145,6 @@ fun CustomerSignupScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = uiState.isFormValid
                 )
-            }
-        }
-    }
-
-    if (uiState.showOtpMethodDialog) {
-        ModalBottomSheet(
-            onDismissRequest = onDismissMethodDialog,
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(Dimens.screenPadding)
-            ) {
-                Text(
-                    text = "Choose Verification Method",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = Spacing.md)
-                )
-                Text(
-                    text = "Where would you like us to send your 6-digit verification code?",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = Spacing.xl)
-                )
-
-                OutlinedButton(
-                    onClick = { onMethodSelected("EMAIL") },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.md)
-                ) {
-                    Text("Send via Email")
-                }
-
-                OutlinedButton(
-                    onClick = { onMethodSelected("SMS") },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.md)
-                ) {
-                    Text("Send via SMS")
-                }
-
-                OutlinedButton(
-                    onClick = { onMethodSelected("WHATSAPP") },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xl)
-                ) {
-                    Text("Send via WhatsApp")
-                }
-                
-                Spacer(modifier = Modifier.height(Spacing.xxl))
             }
         }
     }

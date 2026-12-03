@@ -48,6 +48,8 @@ import com.emmanuelyator.mydistro.core.designsystem.component.MyDistroBottomBar
 import com.emmanuelyator.mydistro.core.model.UserRole
 import com.emmanuelyator.mydistro.feature.customer.home.CustomerHomeRoute
 import com.emmanuelyator.mydistro.feature.customer.login.CustomerLoginRoute
+import com.emmanuelyator.mydistro.feature.customer.signup.CustomerOtpRoute
+import com.emmanuelyator.mydistro.feature.customer.signup.CustomerSignupRoute
 import com.emmanuelyator.mydistro.feature.driver.deliveryconfirmation.DeliveryConfirmationRoute
 import com.emmanuelyator.mydistro.feature.driver.login.DriverLoginRoute
 import com.emmanuelyator.mydistro.feature.driver.tripdetails.TripDetailsRoute
@@ -327,7 +329,10 @@ private fun NavGraphBuilder.customerGraph(navController: NavHostController) {
             },
             onForgotPassword = { navController.navigate(Routes.CUSTOMER_FORGOT_PASSWORD) },
             onCreateAccount = { navController.navigate(Routes.CUSTOMER_SIGNUP) },
-            onSignUp = { navController.navigate(Routes.CUSTOMER_SIGNUP) }
+            onSignUp = { navController.navigate(Routes.CUSTOMER_SIGNUP) },
+            onAccountNotVerified = { identifier ->
+                navController.navigate(Routes.customerVerify(identifier))
+            }
         )
     }
 
@@ -338,12 +343,27 @@ private fun NavGraphBuilder.customerGraph(navController: NavHostController) {
     }
 
     composable(Routes.CUSTOMER_SIGNUP) {
-        ComingSoonScreen(
-            title = "Create account",
-            description = "Customer self-registration will live here. " +
-                "For now, use the prototype login credentials shown on the login screen.",
-            icon = Icons.Outlined.Storefront,
-            onBack = navController::popBackStackSafely
+        CustomerSignupRoute(
+            onBackClick = navController::popBackStackSafely,
+            onNavigateToOtp = { identifier ->
+                navController.navigate(Routes.customerVerify(identifier))
+            }
+        )
+    }
+
+    composable(
+        route = Routes.CUSTOMER_VERIFY,
+        arguments = listOf(navArgument("identifier") { type = NavType.StringType })
+    ) { entry ->
+        val identifier = entry.arguments?.getString("identifier").orEmpty()
+        CustomerOtpRoute(
+            identifier = identifier,
+            onBackClick = navController::popBackStackSafely,
+            onVerificationSuccess = {
+                navController.navigate(Routes.CUSTOMER_HOME) {
+                    popUpTo(Routes.ROLE_SELECTION) { inclusive = true }
+                }
+            }
         )
     }
 

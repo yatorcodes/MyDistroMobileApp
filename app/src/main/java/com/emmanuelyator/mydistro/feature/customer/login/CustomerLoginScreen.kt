@@ -66,7 +66,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -79,7 +78,6 @@ import com.emmanuelyator.mydistro.R
 import com.emmanuelyator.mydistro.core.designsystem.component.DiamondLogo
 import com.emmanuelyator.mydistro.core.designsystem.theme.MyDistroTheme
 import com.emmanuelyator.mydistro.core.designsystem.theme.StatusBarIcons
-import com.emmanuelyator.mydistro.feature.auth.data.DemoCustomerCredentials
 import androidx.compose.foundation.BorderStroke
 
 /**
@@ -100,6 +98,7 @@ fun CustomerLoginRoute(
     onForgotPassword: () -> Unit,
     onCreateAccount: () -> Unit,
     onSignUp: () -> Unit,
+    onAccountNotVerified: (String) -> Unit = {},
     viewModel: CustomerLoginViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -108,6 +107,7 @@ fun CustomerLoginRoute(
         viewModel.events.collect { event ->
             when (event) {
                 CustomerLoginEvent.LoginSucceeded -> onLoginSuccess()
+                is CustomerLoginEvent.AccountNotVerified -> onAccountNotVerified(event.identifier)
             }
         }
     }
@@ -415,8 +415,6 @@ fun CustomerLoginScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
-
-                PrototypeHint()
             }
         }
     }
@@ -479,17 +477,6 @@ private fun FieldError(message: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp, start = 4.dp)
-    )
-}
-
-@Composable
-private fun PrototypeHint() {
-    Text(
-        text = "PROTOTYPE — ${DemoCustomerCredentials.PHONE} / ${DemoCustomerCredentials.PASSWORD}",
-        color = Color.White.copy(alpha = 0.40f),
-        fontSize = 11.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth()
     )
 }
 
